@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Life Game 3D: Conway's Game of Life on a Three-Dimensional Lattice"
+type: software
+authors:
+  - name: "y177649"
+repository-code: "https://github.com/y177649/life-game-3d"
+license: MIT
+date-released: "2026-12-11"
+keywords:
+  - cellular automata
+  - Game of Life
+  - three-dimensional cellular automata
+references:
+  - type: article
+    title: "Candidates for the Game of Life in Three Dimensions"
+    authors:
+      - family-names: "Bays"
+        given-names: "Carter"
+    journal: "Complex Systems"
+    volume: 1
+    issue: 3
+    start: 373
+    end: 400
+    year: 1987
