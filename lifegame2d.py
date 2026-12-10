@@ -15,12 +15,11 @@ TOP = 30      # 上部の情報表示エリアの高さ
 
 
 def step(board):
-    """B3/S23 で1世代進める。盤面の外は常に死んでいるものとして扱う。"""
-    padded = np.pad(board, 1)
-    # 自分を中心とした3×3の合計から自分を引くと、生きている隣の数になる
-    total = sum(padded[1 + dy:1 + dy + N, 1 + dx:1 + dx + N]
-                for dy in (-1, 0, 1) for dx in (-1, 0, 1))
-    neighbors = total - board
+    """B3/S23 で1世代進める。端は反対側とつながる（トーラス）。"""
+    s = board.copy()
+    for axis in range(2):  # 軸ごとに ±1 ずらして足すと 3×3 の合計になる
+        s = s + np.roll(s, 1, axis) + np.roll(s, -1, axis)
+    neighbors = s - board  # 自分を引くと、生きている隣の数
     born = (board == 0) & (neighbors == 3)
     survive = (board == 1) & ((neighbors == 2) | (neighbors == 3))
     return (born | survive).astype(np.uint8)
