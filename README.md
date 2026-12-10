@@ -1,106 +1,150 @@
-# life-game-3d
+# Life Game 3D
 
-ライフゲーム（Conway's Game of Life）を **40×40×40 の3次元** に広げる実験です。Python + Pygame + NumPy で、次の4つを見比べられます。
+[![README-English](https://img.shields.io/badge/README-English-blue?style=flat-square)](./README.md)
+[![README-日本語](https://img.shields.io/badge/README-日本語-blue?style=flat-square)](./README.ja.md)
 
-| ファイル | 内容 |
-|---|---|
-| `lifegame2d.py` | 2次元のライフゲーム（B3/S23） |
-| `lifegame3d_explode.py` | 3次元に **2Dと同じルール** を使う → 増えすぎる |
-| `lifegame3d_balanced.py` | 3次元用に **調整したルール**（Bays 4555）→ ちょうどいい |
-| `lifegame3d_glider.py` | Bays 4555 の **3次元グライダー** を4つ飛ばす |
+[![License: MIT](https://img.shields.io/github/license/y177649/life-game-3d?style=flat-square)](./LICENSE)
+[![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](#)
+[![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white)](#)
+[![Pygame](https://img.shields.io/badge/Pygame-2E7D32?style=flat-square)](#)
 
-`view3d.py` は、3D版で共通の計算・描画部分です。3D版の各ファイルは、ルールと種のまき方だけが違います。
+<div align="center">
 
-| 2Dと同じルール（増えすぎる） | 3D用のルール（ちょうどいい） | 3Dグライダー |
+| Same rule as 2D (explodes) | Rule tuned for 3D (balanced) | 3D gliders |
 |---|---|---|
 | ![explode](screenshot_explode.png) | ![balanced](screenshot_balanced.png) | ![glider](screenshot_glider.png) |
 
-## 動かし方
+**What happens when Conway's Game of Life goes 3D?**
+<br>
+An experiment that extends the Game of Life to a 40×40×40 grid, written in Python + NumPy + Pygame.
+
+</div>
+
+## Contents
+
+| File | What it shows |
+|---|---|
+| `lifegame2d.py` | The classic 2D Game of Life (B3/S23). Draw cells with the mouse |
+| `lifegame3d_explode.py` | 3D with **the same rule as 2D** → the population explodes |
+| `lifegame3d_balanced.py` | 3D with **a rule tuned for 3D** (Bays 4555) → grows, then settles down |
+| `lifegame3d_glider.py` | Four **3D gliders** of Bays 4555 flying through space |
+| `view3d.py` | Shared simulation and rendering code for the 3D versions |
+
+The 3D scripts differ only in their rule and how they place the initial seed.
+
+## Quick Start
 
 ```
+git clone https://github.com/y177649/life-game-3d.git
+cd life-game-3d
 pip install -r requirements.txt
+
 python lifegame2d.py
 python lifegame3d_explode.py
 python lifegame3d_balanced.py
 python lifegame3d_glider.py
 ```
 
-- **2D**：左ドラッグで描き、右ドラッグで消す。Space で開始/停止、N で1世代進む、R でランダム配置、C で消去、Esc で終了
-- **3D**：起動するとすぐ動き出す。Space で開始/停止、R で種をまき直す、矢印キーかドラッグで回転、Esc で終了
+On Windows, use `py` instead of `python` if `python` is not on your PATH.
 
-## ライフゲームとは
+## Controls
 
-1970年に数学者ジョン・ホートン・コンウェイが考えたセル・オートマトンです。各セルは生か死のどちらかで、周りの8マスのうち生きているセルの数で次の世代が決まります。
-
-| 今の状態 | 生きている隣の数 | 次の世代 |
+| Key / mouse | 2D | 3D |
 |---|---|---|
-| 死 | ちょうど 3 | 誕生 |
-| 生 | 2 か 3 | 生存 |
-| 生 | それ以外 | 死亡（過疎・過密） |
+| `Space` | Start / pause | Start / pause (starts running on launch) |
+| `N` | Step one generation (while paused) | – |
+| `R` | Random pattern | Re-seed |
+| `C` | Clear | – |
+| `+` / `-` | Speed up / slow down | – |
+| Left drag | Draw cells | Rotate the view |
+| Right drag | Erase cells | – |
+| Arrow keys | – | Rotate the view |
+| `Esc` | Quit | Quit |
 
-このルールを「B3/S23」（Birth 3 / Survive 2,3）と書きます。単純な規則なのに、止まる形・点滅する形・歩く形（グライダー）などが生まれます。そして**増え続けもせず、すぐ消えもしない**のが特徴です。
+## Background
 
-## 2D → 3D：増えすぎる
+### The Game of Life in 2D
 
-3次元では隣のセルが **8個から26個** に増えます。B3/S23 は隣が8個のときに釣り合うように選ばれた数字なので、隣が26個になると「3つ揃えば誕生」が簡単に起きすぎます。`lifegame3d_explode.py` では、中央の小さな種（12³、密度30%）が数十世代で約1万セルの塊にふくれ上がり、ぐちゃぐちゃに動き続けます。
+A cellular automaton devised by mathematician John Horton Conway in 1970. Each cell is either alive or dead, and its next state depends on how many of its 8 neighbors are alive.
 
-## 3D → ちょうどいい：Bays 4555
+| Current state | Live neighbors | Next generation |
+|---|---|---|
+| Dead | exactly 3 | Born |
+| Alive | 2 or 3 | Survives |
+| Alive | any other number | Dies (loneliness / overcrowding) |
 
-3次元で「ライフゲームらしさ」を取り戻すルールは、**Carter Bays** が論文 *"Candidates for the Game of Life in Three Dimensions"*（Complex Systems, 1987）で探しています。Bays は「ライフゲームらしい」ことを、おおよそ次の2条件で定義しました。
+This rule is written **B3/S23** (Birth 3 / Survive 2, 3). From such a simple rule you get still lifes, oscillators and moving patterns (gliders), and a random soup **neither grows forever nor dies out at once**.
 
-1. ランダムな種から始めても、無限には増え続けない
-2. グライダー（移動する形）が存在し、ランダムな種から自然に生まれる
+### 2D rule in 3D: the population explodes
 
-そのうえで、条件を満たす3Dルールとして **4555（S4-5 / B5）** と **5766（S5-7 / B6）** を示しました。`lifegame3d_balanced.py` は 4555 = **B5/S45** を使っています。
+In 3D each cell has **26 neighbors instead of 8**. B3/S23 was tuned for 8 neighbors, so with 26 the condition "3 neighbors → birth" is met far too easily. In `lifegame3d_explode.py`, a small seed in the center (12³ at 30% density) swells to roughly 10,000 cells within a few dozen generations and keeps churning chaotically.
 
-盤面全体に密度20%で種をまくと、だいたい次のように進みます（乱数で多少変わります）。
+### A rule that works in 3D: Bays 4555
 
-| 世代 | 生きているセル |
+**Carter Bays** searched for 3D rules that behave like the Game of Life in *"Candidates for the Game of Life in Three Dimensions"* (Complex Systems, 1987). He defined "Life-like" roughly as:
+
+1. Starting from a random seed, the population does not grow without bound
+2. Gliders (moving patterns) exist and arise naturally from random seeds
+
+He proposed **4555 (S4-5 / B5)** and **5766 (S5-7 / B6)** as rules that satisfy these conditions. `lifegame3d_balanced.py` uses 4555 = **B5/S45**.
+
+Seeding the whole grid at 20% density typically gives (varies with the random seed):
+
+| Generation | Live cells |
 |---|---|
-| 1 | 約 14,700 |
-| 25 | 約 5,500 |
-| 50 | 約 1,100 |
-| 75 | 約 170 |
-| 100〜 | 約 65（点滅する形が残る） |
+| 1 | ~14,700 |
+| 25 | ~5,500 |
+| 50 | ~1,100 |
+| 75 | ~170 |
+| 100+ | ~65 (oscillators remain) |
 
-一度大きく増えて混沌とした後、数を減らして、止まった形や点滅する形が少しだけ残ります。2Dのライフゲームでランダムな種を動かしたときと同じ流れです。
+The population surges into chaos, then shrinks until a few still lifes and oscillators are left — the same arc as a random soup in the 2D Game of Life.
 
-### 他のルールも試した結果
+#### Other rules I tried
 
-40³ の盤面で、誕生と生存の数の組み合わせを総当たりで動かしました。多くのルールは「すぐ固まる」か「ぐちゃぐちゃのまま盤面の2〜3割を埋める」のどちらかでした。たとえば B5/S2-4、B5/S3-5、B6-7/S2-4 はうごめき続けます。B6/S2-4、B8-9/S3-6 は数十世代で固まります。「一度盛り上がってから落ち着く」という点で、4555 がいちばんライフゲームらしい動きでした。
+I brute-forced combinations of birth and survival counts on the 40³ grid. Most rules either froze quickly or kept churning while filling 20–30% of the grid. For example, B5/S2-4, B5/S3-5 and B6-7/S2-4 keep writhing; B6/S2-4 and B8-9/S3-6 freeze within a few dozen generations. 4555 was the most Life-like in the sense of "boom, then settle".
 
-### 3次元のグライダー
+### 3D gliders
 
-Bays の論文の図8に、4555 のグライダーが載っています。本文には、次のように書かれています。
+Figure 8 of Bays' paper shows the 4555 glider. The text states that it:
 
-- **10セル**でできている
-- **周期4**：4世代で元の形に戻る
-- 戻ったとき、**1つの軸には動かず、残り2つの軸に1マスずつ**（斜め45度に）進んでいる。向きは12通りある
+- consists of **10 cells**
+- has **period 4** (returns to its shape every 4 generations)
+- by then has moved **one cell along each of two axes and not at all along the third** (diagonally at 45°), so it has 12 possible directions
 
-図は立体の絵なので、座標をそのまま読み取るのは難しいです。そこで、この条件（10セル、周期4、2軸に1マスずつ移動）と、図から分かる「2セルの厚みで左右対称」という形を手がかりに、当てはまる配置を総当たりで探しました。見つかったのは、1つのグライダーの4つの状態×4つの向きでした。
+The figure is a 3D drawing, so reading exact coordinates from it is hard. Instead I brute-forced configurations matching those conditions (10 cells, period 4, one-cell move along two axes) plus what the figure shows (two cells thick, mirror-symmetric). The search found one glider: 4 phases × 4 orientations.
 
 ```
-x=0      x=1      x=2      x=3        （y を縦、z を横に並べた断面）
+x=0      x=1      x=2      x=3        (cross-sections: y vertical, z horizontal)
 ##.      ..#      ..#      ##.
 ...      ##.      ##.      ...
 ```
 
-`lifegame3d_glider.py` では、このグライダーを軸の入れ替えと反転で向きを変え、4つ置いています。40³ のトーラスでは160世代で1周して元の位置に戻ります。位置は、1000世代たってもぶつからないように選びました。
+`lifegame3d_glider.py` places four of them, re-oriented by swapping and flipping axes. On the 40³ torus each glider returns to its start after 160 generations, and the positions are chosen so they do not collide within 1,000 generations.
 
-ランダムな種からグライダーが生まれるのはかなりまれです。40³ の盤面に種をまいて300世代動かす実験を30回、小さな種（3〜4マス角）から40世代の実験を20,000回やりましたが、自然には1つも出てきませんでした。Bays の論文の集計でも、観察されたグライダーは1つだけでした。
+Gliders rarely emerge from random seeds. I ran 30 trials of 300 generations from random seeds on the 40³ grid and 20,000 trials of 40 generations from small seeds (3–4 cells across); not a single glider appeared naturally. Bays' own tally also reports only one observed glider.
 
-## アルゴリズム
+## How It Works
 
-- **盤面**：NumPy の配列（3Dは 40×40×40 = 64,000 セル）
-- **隣の数え方**：`np.roll` で軸ごとに ±1 ずらして足すと 3×3×3 の合計になり、そこから自分を引くと生きている隣の数になる。26回ずらす代わりに6回で済む。2Dも同じ方法で 3×3 の合計を取る
-- **世代交代**：今の盤面は読むだけにして、新しい配列に結果を作る（全セルを同時に更新するため）
-- **端**：2Dも3Dも、反対側とつながるトーラス。端から出たセルは反対の端から入ってくる
-  - コンウェイや Bays の定義では、盤面は本来**無限に広い**。コンピュータでは無限を扱えないので、何らかの近似が必要になる
-  - 「外は常に死」にすると、端のセルだけ隣の数が少なくなる（2Dで内側8・辺5・角3、3Dで内側26・面17・辺11・角7）。そのため壁ぎわだけ違う世界になり、グライダーも壁にぶつかって崩れる
-  - トーラスならどのセルも同じ条件になり、グライダーはぶつからない限り飛び続ける（40マスの盤面を160世代で1周する）
-  - どちらの方式でも、動きが端から2マス以上離れているあいだは結果がまったく同じ。違いが出るのは端に届いてから
-- **描画**：自前で回転と遠近法の投影をして、奥から手前の順に四角を描く（画家のアルゴリズム）。6方向すべてが埋まった内側のセルは描かない
+- **Grid**: a NumPy array (64,000 cells in 3D)
+- **Counting neighbors**: shifting by ±1 along each axis with `np.roll` and summing gives the 3×3×3 box sum; subtracting the cell itself leaves the number of live neighbors. That is 6 shifts instead of 26. The 2D version computes the 3×3 sum the same way
+- **Updating**: the current grid is read-only and the result is written to a new array, so all cells update simultaneously
+- **Edges**: both 2D and 3D wrap around as a torus — a cell leaving one edge enters from the opposite edge
+  - Conway's and Bays' definitions assume an **infinite** grid, so some approximation is unavoidable
+  - With "outside is always dead", edge cells have fewer neighbors (2D: 8 inside / 5 on edges / 3 at corners; 3D: 26 / 17 on faces / 11 on edges / 7 at corners). The border becomes a different world and gliders break apart on the walls
+  - On a torus every cell sees the same conditions, and gliders keep flying until they hit something (once around the 40-cell grid in 160 generations)
+  - Both methods give identical results while activity stays at least 2 cells from the edge
+- **Rendering**: custom rotation and perspective projection, drawing squares from back to front (painter's algorithm). Interior cells whose six faces are all covered are skipped
 
-## 出典・きっかけ
+## References
 
-『日経ソフトウエア』2019年7月号の連載「第1回 ライフゲーム」（Python + Pygame）を読んで作ったものを、3次元に発展させました。記事のコードはこのリポジトリには含まれていません。2次元版もここで新しく書き直したものです。
+- Carter Bays, "Candidates for the Game of Life in Three Dimensions", *Complex Systems* 1 (1987)
+- This project started from the article series "Part 1: Life Game" (Python + Pygame) in *Nikkei Software*, July 2019, and extends it to 3D. The article's code is not included in this repository; the 2D version here was written from scratch.
+
+## Contact
+
+- Bug reports / requests: [Issues](https://github.com/y177649/life-game-3d/issues)
+
+## License
+
+[MIT License](./LICENSE)
