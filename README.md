@@ -22,7 +22,7 @@ A natural question is whether this balance survives in higher dimensions. Bays (
 1. random initial configurations do not grow without bound, and
 2. a glider exists and emerges spontaneously from random initial configurations.
 
-Of the rules he investigated, only 4555 and 5766 satisfied this definition. The present work implements the two-dimensional rule, its naive three-dimensional counterpart, and Bays' rule 4555, so that their behavior can be compared directly.
+Of the rules he investigated, only 4555 and 5766 met both conditions. The present work implements the two-dimensional rule, its naive three-dimensional counterpart, and Bays' rule 4555, so that their behavior can be compared directly.
 
 ## 2. Model
 
