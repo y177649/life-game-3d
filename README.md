@@ -1,118 +1,64 @@
-# Life Game 3D
+# Life Game 3D: Conway's Game of Life on a Three-Dimensional Lattice
 
 [![README-English](https://img.shields.io/badge/README-English-blue?style=flat-square)](./README.md)
 [![README-日本語](https://img.shields.io/badge/README-日本語-blue?style=flat-square)](./README.ja.md)
-
 [![License: MIT](https://img.shields.io/github/license/y177649/life-game-3d?style=flat-square)](./LICENSE)
 [![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](#)
-[![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white)](#)
-[![Pygame](https://img.shields.io/badge/Pygame-2E7D32?style=flat-square)](#)
 
-<div align="center">
+## Abstract
 
-| Same rule as 2D (explodes) | Rule tuned for 3D (balanced) | 3D gliders |
+This repository provides a minimal implementation of Conway's Game of Life and its extension to a three-dimensional lattice of 40 × 40 × 40 cells with periodic boundary conditions. Applying the two-dimensional rule B3/S23 directly to the 26-cell Moore neighborhood leads to unbounded growth: a 12³ seed region expands to approximately 10⁴ live cells within a few dozen generations. In contrast, the rule 4555 (B5/S45) proposed by Bays (1987) reproduces the qualitative behavior of the two-dimensional Game of Life: a random initial configuration grows transiently and then decays to a small population of still lifes and oscillators. We further reconstruct the 10-cell, period-4 glider of rule 4555 by exhaustive search under the constraints stated in the original paper, and visualize four such gliders on the torus.
+
+| B3/S23 in 3D (unbounded growth) | B5/S45 (Bays 4555) | Bays 4555 gliders |
 |---|---|---|
 | ![explode](screenshot_explode.png) | ![balanced](screenshot_balanced.png) | ![glider](screenshot_glider.png) |
 
-**What happens when Conway's Game of Life goes 3D?**
-<br>
-An experiment that extends the Game of Life to a 40×40×40 grid, written in Python + NumPy + Pygame.
+## 1. Introduction
 
-</div>
+The Game of Life, devised by John Horton Conway in 1970, is a two-dimensional cellular automaton in which each cell is either alive or dead and is updated synchronously according to the number of live cells among its eight neighbors. Its rule, B3/S23, yields a rich repertoire of structures (still lifes, oscillators and gliders) while random initial configurations neither grow without bound nor die out immediately.
 
-## Contents
+A natural question is whether this balance survives in higher dimensions. Bays (1987) addressed this question for three dimensions and defined a rule to be a *Game of Life candidate* if, roughly,
 
-| File | What it shows |
-|---|---|
-| `lifegame2d.py` | The classic 2D Game of Life (B3/S23). Draw cells with the mouse |
-| `lifegame3d_explode.py` | 3D with **the same rule as 2D** → the population explodes |
-| `lifegame3d_balanced.py` | 3D with **a rule tuned for 3D** (Bays 4555) → grows, then settles down |
-| `lifegame3d_glider.py` | Four **3D gliders** of Bays 4555 flying through space |
-| `view3d.py` | Shared simulation and rendering code for the 3D versions |
+1. random initial configurations do not grow without bound, and
+2. a glider exists and emerges spontaneously from random initial configurations.
 
-The 3D scripts differ only in their rule and how they place the initial seed.
+Of the rules he investigated, only 4555 and 5766 satisfied this definition. The present work implements the two-dimensional rule, its naive three-dimensional counterpart, and Bays' rule 4555, so that their behavior can be compared directly.
 
-## Quick Start
+## 2. Model
 
-```
-git clone https://github.com/y177649/life-game-3d.git
-cd life-game-3d
-pip install -r requirements.txt
+Let $s_t(\mathbf{x}) \in \{0, 1\}$ denote the state of cell $\mathbf{x}$ at generation $t$, and let $n_t(\mathbf{x})$ be the number of live cells in its Moore neighborhood (8 cells in 2D, 26 cells in 3D). For a rule with birth set $B$ and survival set $S$,
 
-python lifegame2d.py
-python lifegame3d_explode.py
-python lifegame3d_balanced.py
-python lifegame3d_glider.py
-```
+$$
+s_{t+1}(\mathbf{x}) =
+\begin{cases}
+1 & \text{if } s_t(\mathbf{x}) = 0 \text{ and } n_t(\mathbf{x}) \in B, \\
+1 & \text{if } s_t(\mathbf{x}) = 1 \text{ and } n_t(\mathbf{x}) \in S, \\
+0 & \text{otherwise.}
+\end{cases}
+$$
 
-On Windows, use `py` instead of `python` if `python` is not on your PATH.
+| Script | Dimension | Rule | Initial configuration |
+|---|---|---|---|
+| `lifegame2d.py` | 2D, 40² | B3/S23 | User-drawn, or random at 25% density |
+| `lifegame3d_explode.py` | 3D, 40³ | B3/S23 | Random at 30% density in a central 12³ region |
+| `lifegame3d_balanced.py` | 3D, 40³ | B5/S45 (Bays 4555) | Random at 20% density over the whole lattice |
+| `lifegame3d_glider.py` | 3D, 40³ | B5/S45 (Bays 4555) | Four gliders in non-colliding positions |
 
-## Controls
+In Bays' notation $E_l E_u F_l F_u$, a live cell survives if $E_l \le n \le E_u$ and a dead cell becomes alive if $F_l \le n \le F_u$; thus 4555 corresponds to $S = \{4, 5\}$ and $B = \{5\}$.
 
-| Key / mouse | 2D | 3D |
-|---|---|---|
-| `Space` | Start / pause | Start / pause (starts running on launch) |
-| `N` | Step one generation (while paused) | – |
-| `R` | Random pattern | Re-seed |
-| `C` | Clear | – |
-| `+` / `-` | Speed up / slow down | – |
-| Left drag | Draw cells | Rotate the view |
-| Right drag | Erase cells | – |
-| Arrow keys | – | Rotate the view |
-| `Esc` | Quit | Quit |
+## 3. Methods
 
-## Background
+### 3.1 Neighbor counting
 
-### The Game of Life in 2D
+The lattice is stored as a NumPy array. The sum over the 3 × 3 × 3 box is obtained by shifting the array by ±1 along each axis with `np.roll` and accumulating, which requires 6 shifts instead of 26. Subtracting the cell's own state yields $n_t(\mathbf{x})$. The two-dimensional version uses the same procedure on a 3 × 3 box. All cells are updated synchronously: the current lattice is read only, and the next generation is written to a new array.
 
-A cellular automaton devised by mathematician John Horton Conway in 1970. Each cell is either alive or dead, and its next state depends on how many of its 8 neighbors are alive.
+### 3.2 Boundary conditions
 
-| Current state | Live neighbors | Next generation |
-|---|---|---|
-| Dead | exactly 3 | Born |
-| Alive | 2 or 3 | Survives |
-| Alive | any other number | Dies (loneliness / overcrowding) |
+The original definitions assume an infinite lattice, which must be approximated on a finite grid. We use periodic boundaries (a torus) in both 2D and 3D. Under a fixed "dead exterior" boundary, cells on the border have fewer neighbors (2D: 8 in the interior, 5 on edges, 3 at corners; 3D: 26 in the interior, 17 on faces, 11 on edges, 7 at corners), which introduces a spurious boundary region and destroys gliders that reach it. On a torus every cell has an identical neighborhood. The two boundary conditions produce identical evolution as long as all activity remains at least two cells away from the border.
 
-This rule is written **B3/S23** (Birth 3 / Survive 2, 3). From such a simple rule you get still lifes, oscillators and moving patterns (gliders), and a random soup **neither grows forever nor dies out at once**.
+### 3.3 Glider reconstruction
 
-### 2D rule in 3D: the population explodes
-
-In 3D each cell has **26 neighbors instead of 8**. B3/S23 was tuned for 8 neighbors, so with 26 the condition "3 neighbors → birth" is met far too easily. In `lifegame3d_explode.py`, a small seed in the center (12³ at 30% density) swells to roughly 10,000 cells within a few dozen generations and keeps churning chaotically.
-
-### A rule that works in 3D: Bays 4555
-
-**Carter Bays** searched for 3D rules that behave like the Game of Life in *"Candidates for the Game of Life in Three Dimensions"* (Complex Systems, 1987). He defined "Life-like" roughly as:
-
-1. Starting from a random seed, the population does not grow without bound
-2. Gliders (moving patterns) exist and arise naturally from random seeds
-
-He proposed **4555 (S4-5 / B5)** and **5766 (S5-7 / B6)** as rules that satisfy these conditions. `lifegame3d_balanced.py` uses 4555 = **B5/S45**.
-
-Seeding the whole grid at 20% density typically gives (varies with the random seed):
-
-| Generation | Live cells |
-|---|---|
-| 1 | ~14,700 |
-| 25 | ~5,500 |
-| 50 | ~1,100 |
-| 75 | ~170 |
-| 100+ | ~65 (oscillators remain) |
-
-The population surges into chaos, then shrinks until a few still lifes and oscillators are left — the same arc as a random soup in the 2D Game of Life.
-
-#### Other rules I tried
-
-I brute-forced combinations of birth and survival counts on the 40³ grid. Most rules either froze quickly or kept churning while filling 20–30% of the grid. For example, B5/S2-4, B5/S3-5 and B6-7/S2-4 keep writhing; B6/S2-4 and B8-9/S3-6 freeze within a few dozen generations. 4555 was the most Life-like in the sense of "boom, then settle".
-
-### 3D gliders
-
-Figure 8 of Bays' paper shows the 4555 glider. The text states that it:
-
-- consists of **10 cells**
-- has **period 4** (returns to its shape every 4 generations)
-- by then has moved **one cell along each of two axes and not at all along the third** (diagonally at 45°), so it has 12 possible directions
-
-The figure is a 3D drawing, so reading exact coordinates from it is hard. Instead I brute-forced configurations matching those conditions (10 cells, period 4, one-cell move along two axes) plus what the figure shows (two cells thick, mirror-symmetric). The search found one glider: 4 phases × 4 orientations.
+Figure 8 of Bays (1987) depicts the glider of rule 4555 as a perspective drawing, from which exact coordinates cannot be read reliably. The text states that the glider consists of 10 cells, has period 4, and after one period is displaced by one cell along each of two axes and not at all along the third (giving 12 possible directions). We exhaustively searched for configurations satisfying these constraints together with features visible in the figure (a thickness of two cells and mirror symmetry). The search yielded a single glider, observed in four phases and four orientations:
 
 ```
 x=0      x=1      x=2      x=3        (cross-sections: y vertical, z horizontal)
@@ -120,31 +66,113 @@ x=0      x=1      x=2      x=3        (cross-sections: y vertical, z horizontal)
 ...      ##.      ##.      ...
 ```
 
-`lifegame3d_glider.py` places four of them, re-oriented by swapping and flipping axes. On the 40³ torus each glider returns to its start after 160 generations, and the positions are chosen so they do not collide within 1,000 generations.
+### 3.4 Visualization
 
-Gliders rarely emerge from random seeds. I ran 30 trials of 300 generations from random seeds on the 40³ grid and 20,000 trials of 40 generations from small seeds (3–4 cells across); not a single glider appeared naturally. Bays' own tally also reports only one observed glider.
+Rendering is implemented without a 3D library: lattice coordinates are rotated and projected with a perspective transform, and cells are drawn as squares in back-to-front order (painter's algorithm). Interior cells whose six face-neighbors are all alive are culled.
 
-## How It Works
+## 4. Results
 
-- **Grid**: a NumPy array (64,000 cells in 3D)
-- **Counting neighbors**: shifting by ±1 along each axis with `np.roll` and summing gives the 3×3×3 box sum; subtracting the cell itself leaves the number of live neighbors. That is 6 shifts instead of 26. The 2D version computes the 3×3 sum the same way
-- **Updating**: the current grid is read-only and the result is written to a new array, so all cells update simultaneously
-- **Edges**: both 2D and 3D wrap around as a torus — a cell leaving one edge enters from the opposite edge
-  - Conway's and Bays' definitions assume an **infinite** grid, so some approximation is unavoidable
-  - With "outside is always dead", edge cells have fewer neighbors (2D: 8 inside / 5 on edges / 3 at corners; 3D: 26 / 17 on faces / 11 on edges / 7 at corners). The border becomes a different world and gliders break apart on the walls
-  - On a torus every cell sees the same conditions, and gliders keep flying until they hit something (once around the 40-cell grid in 160 generations)
-  - Both methods give identical results while activity stays at least 2 cells from the edge
-- **Rendering**: custom rotation and perspective projection, drawing squares from back to front (painter's algorithm). Interior cells whose six faces are all covered are skipped
+### 4.1 B3/S23 in three dimensions
+
+With 26 neighbors, the birth condition $n = 3$ is satisfied far more often than in 2D. A random seed of 12³ cells at 30% density expands to approximately 10,000 live cells within a few dozen generations and continues to evolve chaotically.
+
+### 4.2 Bays 4555
+
+With the whole lattice seeded at 20% density, a typical run evolves as follows (values vary between runs):
+
+| Generation | Live cells |
+|---|---|
+| 1 | ≈ 14,700 |
+| 25 | ≈ 5,500 |
+| 50 | ≈ 1,100 |
+| 75 | ≈ 170 |
+| ≥ 100 | ≈ 65 (oscillators remain) |
+
+The population first grows and becomes disordered, then decays until a small number of still lifes and oscillators remain, which is qualitatively the same trajectory as a random configuration under the 2D Game of Life.
+
+### 4.3 Comparison with other rules
+
+An exhaustive sweep over combinations of birth and survival counts on the 40³ lattice showed that most rules either froze rapidly or remained disordered while occupying 20–30% of the lattice. For example, B5/S2-4, B5/S3-5 and B6-7/S2-4 remained active indefinitely, whereas B6/S2-4 and B8-9/S3-6 froze within a few dozen generations. Among the rules examined, 4555 most closely exhibited the transient growth followed by stabilization characteristic of the Game of Life.
+
+### 4.4 Gliders
+
+On the 40³ torus each glider returns to its initial position after 160 generations. The four gliders in `lifegame3d_glider.py` are placed so that they do not collide within 1,000 generations. No glider emerged spontaneously in 30 runs of 300 generations from random lattice-wide seeds, nor in 20,000 runs of 40 generations from small seeds of 3–4 cells per side. This is consistent with Bays (1987), who reported only a single observed glider.
+
+## 5. Limitations
+
+- **Finite lattice.** All results are reported for a 40³ torus only.
+- **Stochastic initial conditions.** The scripts do not fix a random seed, so the values in Section 4 are representative of individual runs rather than averages over a controlled ensemble.
+- **Glider reconstruction.** The glider was reconstructed from the constraints stated in the text of Bays (1987), not from published coordinates.
+- **Rule sweep.** The rule comparison in Section 4.3 was a qualitative assessment and is not included as a script in this repository.
+
+## 6. Usage
+
+### Requirements
+
+- Python 3
+- NumPy
+- Pygame
+
+### Installation
+
+```
+git clone https://github.com/y177649/life-game-3d.git
+cd life-game-3d
+pip install -r requirements.txt
+```
+
+### Running
+
+```
+python lifegame2d.py
+python lifegame3d_explode.py
+python lifegame3d_balanced.py
+python lifegame3d_glider.py
+```
+
+On Windows, use `py` instead of `python` if the latter is not on your PATH.
+
+### Controls
+
+| Input | 2D | 3D |
+|---|---|---|
+| `Space` | Start / pause | Start / pause (runs on launch) |
+| `N` | Advance one generation (while paused) | – |
+| `R` | Random configuration | Re-seed |
+| `C` | Clear | – |
+| `+` / `-` | Decrease / increase the update interval | – |
+| Left drag | Set cells alive | Rotate the view |
+| Right drag | Set cells dead | – |
+| Arrow keys | – | Rotate the view |
+| `Esc` | Quit | Quit |
+
+### Repository structure
+
+```
+life-game-3d/
+├── lifegame2d.py            # 2D Game of Life (B3/S23)
+├── lifegame3d_explode.py    # 3D, rule B3/S23
+├── lifegame3d_balanced.py   # 3D, rule B5/S45 (Bays 4555)
+├── lifegame3d_glider.py     # 3D, four Bays 4555 gliders
+├── view3d.py                # Shared update and rendering code for 3D
+├── requirements.txt
+├── CITATION.cff
+└── LICENSE
+```
 
 ## References
 
-- Carter Bays, "Candidates for the Game of Life in Three Dimensions", *Complex Systems* 1 (1987)
-- This project started from the article series "Part 1: Life Game" (Python + Pygame) in *Nikkei Software*, July 2019, and extends it to 3D. The article's code is not included in this repository; the 2D version here was written from scratch.
+1. Gardner, M. (1970). Mathematical Games: The fantastic combinations of John Conway's new solitaire game "life". *Scientific American*, 223(4), 120–123.
+2. Bays, C. (1987). Candidates for the Game of Life in Three Dimensions. *Complex Systems*, 1(3), 373–400.
 
-## Contact
+## Acknowledgments
 
-- Bug reports / requests: [Issues](https://github.com/y177649/life-game-3d/issues)
+This project originated from the article "Part 1: Life Game" (Python + Pygame) in *Nikkei Software*, July 2019 issue, and extends it to three dimensions. The article's code is not included in this repository; the two-dimensional implementation was written independently.
+
+## Citation
+
+If you use this software, please cite it using the metadata in [`CITATION.cff`](./CITATION.cff).
 
 ## License
 
-[MIT License](./LICENSE)
+This project is released under the [MIT License](./LICENSE).
