@@ -128,6 +128,21 @@ def verify_fast(cells, rule, shape, tmax=3000, pmax=512):
     return {"period": p, "kill_per_period": k, "final": c, "settle_time": t}
 
 
+def wall_attached(c, tbl, p, d=2):
+    """周期 p の状態で、1 周期のあいだずっと生きているセル（止まっている部分）が壁から d 以内にあるか。
+    あれば「壁までつながった形」：ふくらんで壁に届いた形が、壁で削られながら止まっているだけで、銃ではない
+    （銃なら壁に届くのは飛んでくる宇宙船だけなので、壁の近くにずっと生きているセルはない）"""
+    inter = c.astype(bool).copy(); x = c
+    for _ in range(p - 1):
+        x, _ = step(x, tbl)
+        inter &= x.astype(bool)
+    if not inter.any():
+        return False
+    q = np.argwhere(inter)
+    near = np.minimum(q, np.array(c.shape) - 1 - q).min(1)
+    return bool((near <= d).any())
+
+
 def emitted_objects(final, tbl_rule, min_dist=6):
     """最終状態を塊に分けて、壁の近く（＝外へ向かっているもの）の塊の座標を返す"""
     lab, n = label(final, np.ones((3,) * final.ndim))

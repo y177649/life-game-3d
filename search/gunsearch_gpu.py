@@ -63,6 +63,11 @@ def verify_job(args):
         return r
     fin = r.pop("final")
     r["final_population"] = int(fin.sum())
+    # 周期 3 以下では宇宙船の列は作れない（間隔が短すぎて隣どうしがぶつかる）。
+    # 壁の近くにずっと生きているセルがあれば、壁までふくらんだ形が削られているだけ
+    if r["period"] < 4 or V.wall_attached(fin, V.rule_table(rule), r["period"]):
+        return {"wall": True, "period": r["period"], "kill_per_period": r["kill_per_period"],
+                "final_population": r["final_population"]}
     r["emitted"] = [len(q) for q in V.emitted_objects(fin, rule)]
     return r
 
@@ -102,6 +107,7 @@ def main():
     a.rules = rules
 
     import gungpu
+    import pausectl
     import ship_info
 
     os.makedirs(a.out, exist_ok=True)
@@ -168,6 +174,10 @@ def main():
                 stat["rejected"] += 1
                 continue
             rec.update(r)
+            if r.get("wall"):
+                stat["wall"] = stat.get("wall", 0) + 1
+                write("walls.jsonl", rec)
+                continue
             stat["guns"] += 1
             if r.get("long"):
                 say(f"★ 大きな箱でも落ち着かない種 rule {rec['rule']} cells {len(rec['cells'])}")
@@ -200,6 +210,9 @@ def main():
             t0 = time.time(); last = t0
             stop = False
             while not stop:
+                pz = pausectl.wait(say)             # bench.py が測っている間は止まる（止まった時間は数えない）
+                if pz:
+                    t0 += pz; t_end += pz; last += pz
                 stop = time.time() - t0 >= a.slice * weight[rule] or time.time() >= t_end
                 for b in batches:
                     st, info, meta = b.wait()

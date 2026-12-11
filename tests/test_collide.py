@@ -76,3 +76,43 @@ def test_clusters_and_reflector_output():
 def test_splitter_needs_symmetry():
     g = P.Glider("4,5/5")
     assert P.reflector(g, 4, 24, 0, (-1, 1, 0), False, 1, 1) == (None, "BAD_DIR")
+
+
+def test_symmetry_reduction_keeps_one_of_each(tmp_path):
+    """向きを変えると同じになる並びを1つにまとめても、どの並びも（向きを変えれば）残っていること。
+    1) 減らした集合 R は全部の集合 F に含まれる
+    2) F のどの並びも、A を自分自身に移す向きのどれかで R の並びに移る
+    3) 移し方の式（Library.image）が、実際のセルを回したものと一致する"""
+    import os
+    src = os.path.join(os.path.dirname(CG.__file__), "runs", "objlib_2026-12-12.json")
+    objs = json.load(open(src, encoding="utf-8"))["4,5/5"]
+    still = min((o for o in objs if o["period"] == 1), key=lambda o: o["pop_max"])
+    p4 = sorted((o for o in objs if o["period"] == 4), key=lambda o: o["pop_max"])[:2]
+    path = tmp_path / "lib.json"
+    path.write_text(json.dumps({"4,5/5": [still] + p4}))
+    lib = CG.Library(str(path), "4,5/5", 1)
+    rng = np.random.default_rng(0)
+    reduced_any = False
+    for i, j in [(0, 1), (1, 0), (1, 1), (2, 1)]:
+        def confs(red):
+            return {(int(r[2]), int(r[3]), int(r[4]), int(r[5]), int(r[6]))
+                    for _, info in lib.seeds(i, j, 2, (32, 32, 32), reduce=red) for r in info}
+        F, R = confs(False), confs(True)
+        assert R <= F
+        reduced_any |= len(R) < len(F)
+        syms = lib.sym(i)
+        for (v, ph, *d) in F:
+            imgs = {(v, ph, *d)}
+            for M, t in syms:
+                v2, d2 = lib.image(j, v, np.array([d]), M, t)
+                imgs.add((v2, ph, *map(int, d2[0])))
+            assert imgs & R, (i, j, v, ph, d)
+        A0 = {tuple(c) for c in lib.cells[i][0][0]}
+        for k in rng.choice(len(F), min(20, len(F)), replace=False):
+            v, ph, *d = sorted(F)[k]
+            whole = A0 | {tuple(c + d) for c in lib.cells[j][v][ph]}
+            for M, t in syms:
+                v2, d2 = lib.image(j, v, np.array([d]), M, t)
+                moved = {tuple(M @ np.array(c) + t) for c in whole}
+                assert moved == A0 | {tuple(c + d2[0]) for c in lib.cells[j][v2][ph]}
+    assert reduced_any

@@ -183,22 +183,32 @@ def main():
     ap.add_argument("--count", action="store_true")
     ap.add_argument("--ship", default=None, help="escapes.py の結果の JSON。そのルールでいちばん多く出た宇宙船を撃つ（省くと satparts.GLIDERS）")
     ap.add_argument("--ship-index", type=int, default=0)
+    ap.add_argument("--only-new", default=None, help="前の一覧（JSON）。それになかった触媒だけを調べる")
+    ap.add_argument("--shuffle", type=int, default=None, help="触媒を調べる順番をこの乱数の種で混ぜる（--limit と使う）")
     a = ap.parse_args()
     nx, ny, zb = map(int, a.box.split(","))
     lib = Library(a.lib, a.rule, a.minp, a.maxcells)
+    cats = list(range(len(lib.objs)))
+    if a.only_new:
+        lib.mark_new(a.only_new)
+        cats = [i for i in cats if lib.new[i]]
+        print(f"前の一覧になかった触媒: {len(cats)} 種類", flush=True)
+    if a.shuffle is not None:                    # --limit で途中までしか調べないとき、前のほうの触媒ばかりにならないように
+        np.random.default_rng(a.shuffle).shuffle(cats)
     ship = load_ship(a.ship, a.rule, a.ship_index) if a.ship else None
     sh = Shots(lib, (nx, ny, zb), a.dist, a.gap, ship=ship)
     print(f"宇宙船: 周期 {sh.p}、移動 {tuple(sh.d)}、{len(sh.g.cells)} セル", flush=True)
     print(f"{a.rule}: 触媒 {len(lib.objs)} 種類（周期 {[o['period'] for o in lib.objs]}）", flush=True)
     if a.count:
         tot = 0
-        for i in range(len(lib.objs)):
+        for i in cats:
             n = sum(len(d) for d, _ in sh.seeds(i)); tot += n
             print(f"  {i}（周期 {lib.objs[i]['period']}、{lib.objs[i]['pop_min']} セル）: {n:,}")
         print(f"種の数 {tot:,}")
         return
 
     import gungpu
+    import pausectl
     import ship_info
     from gunsearch_gpu import shape_job, verify_job
 
@@ -245,7 +255,7 @@ def main():
     out = {"checked": 0, "ok": 0, "reflect": 0, "split": 0, "same": 0, "guns": 0, "dropped": 0}
 
     def gen():
-        for i in range(len(lib.objs)):
+        for i in cats:
             yield from sh.seeds(i)
     src = gen()
     buf_d = np.zeros((0, 8), np.int32); buf_i = np.zeros((0, 8), np.int32)
@@ -317,7 +327,10 @@ def main():
             r = fut.result()
             if not r:
                 continue
-            rec.update(r); out["guns"] += 1
+            rec.update(r)
+            if r.get("wall"):
+                out["wall"] = out.get("wall", 0) + 1; write("walls.jsonl", rec); continue
+            out["guns"] += 1
             say(f"★ 銃の候補 {rec.get('period')} {rec['info']}")
             write("guns.jsonl", rec)
             if not r.get("long"):
@@ -328,6 +341,9 @@ def main():
         give(b, np.arange(a.batch)); b.run_chunk()
     t0 = time.time(); last = t0; n_done = 0
     while any(b.active.any() for b in batches):
+        pz = pausectl.wait(say)                 # bench.py が測っている間は止まる
+        if pz:
+            t0 += pz; last += pz
         for b in batches:
             st, info, meta = b.wait()
             ktot, kfirst, hlast = b.tracked()

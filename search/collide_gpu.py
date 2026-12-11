@@ -31,6 +31,8 @@ from objlib import SYMS, orient          # noqa: E402
 import satparts as P                     # noqa: E402
 
 KEYM = 1 << 10
+# 48 通りの向きを行列で（orient(c, s) = M @ c）
+SYM_M = [np.array([[sg[a] if perm[a] == b else 0 for b in range(3)] for a in range(3)], np.int64) for perm, sg in SYMS]
 
 
 def enc(a):
@@ -96,23 +98,83 @@ class Library:
                 cs.append(vph)
                 fs.append(np.unique(np.concatenate(vph), axis=0))
             self.var.append(ids); self.cells.append(cs); self.foot.append(fs)
+        self.new = None            # mark_new で「前の一覧になかった部品」に印をつける
+        self._sym = [None] * len(self.objs)
+        self._vidx = [{vph[0].tobytes(): v for v, vph in enumerate(cs)} for cs in self.cells]
 
-    def pairs(self, kind="all", minp_pair=0):
+    def mark_new(self, old_path):
+        """前の一覧 old_path（objlib の JSON）になかった部品に印をつける。pairs はどちらかが新しい組だけになる"""
+        old = json.load(open(old_path, encoding="utf-8")).get(self.rule, [])
+        keys = {tuple(map(tuple, o["cells"])) for o in old}
+        self.new = [tuple(map(tuple, o["cells"])) not in keys for o in self.objs]
+        return sum(self.new)
+
+    def sym(self, i):
+        """部品 i（向き 0）を自分自身に移す向き: [(M, t)]（x → M x + t。恒等を除く）"""
+        if self._sym[i] is None:
+            A0 = self.cells[i][0][0]; Af = self.foot[i][0]
+            key = A0.tobytes(); out = []
+            for k, M in enumerate(SYM_M):
+                if k == 0:
+                    continue                                   # SYMS[0] は恒等
+                t = -(Af @ M.T).min(0)
+                X = A0 @ M.T + t
+                X = X[np.lexsort(X.T[::-1])]
+                if X.tobytes() == key:
+                    out.append((M, t))
+            self._sym[i] = out
+        return self._sym[i]
+
+    def image(self, j, v, D, M, t):
+        """A を自分自身に移す x → M x + t で、B = j（向き v、ずらし D）がどこへ移るか: (向き v2, ずらし D2)。
+        B の向き v のセル Bv を M で回すと、向き v2 のセルを sh だけずらしたものになる（M Bv = Bv2 + sh）ので、
+        M (Bv + D) + t = Bv2 + (M D + sh + t)"""
+        Bc = self.cells[j][v][0]; Bf = self.foot[j][v]
+        sh = (Bf @ M.T).min(0)
+        X = Bc @ M.T - sh
+        X = X[np.lexsort(X.T[::-1])]
+        return self._vidx[j][X.tobytes()], D @ M.T + sh + t
+
+    def canonical(self, i, j, v, D):
+        """A = i を自分自身に移す向きで (向き v, ずらし D) を移したものの中で、自分がいちばん小さいものだけ True。
+        同じ並びを別の向きから見たものを1つにまとめる（箱は立方体のときだけ使う）"""
+        keep = np.ones(len(D), bool)
+        if len(D) == 0:
+            return keep
+        e0 = enc(D)
+        for M, t in self.sym(i):
+            v2, D2 = self.image(j, v, D, M, t)
+            if v2 > v:
+                continue
+            keep &= (e0 <= enc(D2)) if v2 == v else False
+        return keep
+
+    def pairs(self, kind="all", minp_pair=0, order="small"):
         """組み合わせ。kind="self": 同じ部品どうしだけ（ゴスパー銃は同じ振動子2つ）、"all": すべて。
-        minp_pair: 2つのうち少なくとも一方の周期がこれ以上のものだけ"""
+        minp_pair: 2つのうち少なくとも一方の周期がこれ以上のものだけ。
+        order: A（向き 0・位相 0 に固定するほう）を周期の小さいほう（"small"、前からのやり方）にするか、
+        大きいほう（"big"）にするか。"big" は B の位相の数が減るので種がずっと少ないが、並べ方の選び方が変わる"""
         n = len(self.objs)
         P_ = [o["period"] for o in self.objs]
         out = [(i, j) for i in range(n) for j in range(i, n) if (kind == "all" or i == j) and max(P_[i], P_[j]) >= minp_pair]
+        if self.new is not None:
+            out = [(i, j) for i, j in out if self.new[i] or self.new[j]]
+        if order == "big":
+            out = [(j, i) if P_[j] > P_[i] else (i, j) for i, j in out]
         return out
 
-    def seeds(self, i, j, dist, box, margin=3):
+    def seeds(self, i, j, dist, box, margin=3, reduce=True):
         """A = i（向き 0、位相 0）と B = j（すべての向き・位相）を近くに置いた種。
+        reduce: A の対称で移り合う並びは1つだけにする（箱が立方体のとき）。
         返り値: desc (n, 8) と、記録用の info (n, 7) = (i, j, 向き, 位相, dx, dy, dz)"""
         A0 = self.cells[i][0][0]; Af = self.foot[i][0]
         a0min, a0max = A0.min(0), A0.max(0)
         box = np.array(box)
+        reduce = reduce and box[0] == box[1] == box[2]
         for v, vph in enumerate(self.cells[j]):
             D = near_offsets(Af, self.foot[j][v], dist)
+            if reduce and len(D):
+                D = D[self.canonical(i, j, v, D)]
             if len(D) == 0:
                 continue
             for ph, Bc in enumerate(vph):
@@ -130,10 +192,10 @@ class Library:
                 info[:, 0] = i; info[:, 1] = j; info[:, 2] = v; info[:, 3] = ph; info[:, 4:7] = d
                 yield desc, info
 
-    def count(self, dist, box, kind="all", minp_pair=0):
+    def count(self, dist, box, kind="all", minp_pair=0, reduce=True, order="small"):
         tot = 0; per = {}
-        for i, j in self.pairs(kind, minp_pair):
-            n = sum(len(d) for d, _ in self.seeds(i, j, dist, box))
+        for i, j in self.pairs(kind, minp_pair, order):
+            n = sum(len(d) for d, _ in self.seeds(i, j, dist, box, reduce=reduce))
             per[(i, j)] = n; tot += n
         return tot, per
 
@@ -162,6 +224,8 @@ def main():
     ap.add_argument("--pairs", default="all", choices=["all", "self"], help="self: 同じ部品どうしだけ")
     ap.add_argument("--minp-pair", type=int, default=0, help="2つのうち少なくとも一方の周期がこれ以上の組だけ")
     ap.add_argument("--box", default="32,32,32")
+    ap.add_argument("--no-sym", action="store_true", help="向きを変えると同じになる並びもすべて動かす（前のやり方）")
+    ap.add_argument("--order", default="small", choices=["small", "big"], help="A（位相 0 に固定）を周期の小さい部品にするか大きい部品にするか")
     ap.add_argument("--batch", type=int, default=32768)
     ap.add_argument("--chunk", type=int, default=2)
     ap.add_argument("--H", type=int, default=512)
@@ -173,19 +237,24 @@ def main():
     ap.add_argument("--keep-osc", type=int, default=5)
     ap.add_argument("--count", action="store_true", help="種の数を数えるだけ")
     ap.add_argument("--limit", type=int, default=0, help="試しに走らせるときの種の数の上限")
+    ap.add_argument("--only-new", default=None, help="前の一覧（JSON）。どちらかの部品がそれになかった組だけを調べる")
+    ap.add_argument("--shuffle", type=int, default=None, help="組を調べる順番をこの乱数の種で混ぜる（--limit と使う）")
     a = ap.parse_args()
     assert a.pmax + a.win < a.H
     nx, ny, zb = map(int, a.box.split(","))
     lib = Library(a.lib, a.rule, a.minp, a.maxcells)
+    if a.only_new:
+        print(f"前の一覧になかった部品: {lib.mark_new(a.only_new)} 種類", flush=True)
     print(f"{a.rule}: 振動子 {len(lib.objs)} 種類（周期 {[o['period'] for o in lib.objs]}）、向きと位相の組 {len(lib.lists)}", flush=True)
     if a.count:
-        tot, per = lib.count(a.dist, (nx, ny, zb), a.pairs, a.minp_pair)
+        tot, per = lib.count(a.dist, (nx, ny, zb), a.pairs, a.minp_pair, not a.no_sym, a.order)
         print(f"種の数 {tot:,}（組み合わせ {len(per)}）")
         for (i, j), n in sorted(per.items(), key=lambda kv: -kv[1])[:10]:
             print(f"  {i}×{j}（周期 {lib.objs[i]['period']}×{lib.objs[j]['period']}）: {n:,}")
         return
 
     import gungpu
+    import pausectl
     import ship_info
     from gunsearch_gpu import shape_job, verify_job
 
@@ -232,7 +301,10 @@ def main():
             r = fut.result(); stat["verified"] += 1
             if not r:
                 stat["rejected"] += 1; continue
-            rec.update(r); stat["guns"] += 1
+            rec.update(r)
+            if r.get("wall"):
+                stat["wall"] = stat.get("wall", 0) + 1; write("walls.jsonl", rec); continue
+            stat["guns"] += 1
             if r.get("long"):
                 say(f"★ 大きな箱でも落ち着かない種 {rec['pair']} cells {len(rec['cells'])}")
             else:
@@ -242,9 +314,13 @@ def main():
             write("guns.jsonl", rec)
 
     # 種の供給
+    plist = lib.pairs(a.pairs, a.minp_pair, a.order)
+    if a.shuffle is not None:                    # --limit で途中までしか調べないとき、前のほうの組ばかりにならないように
+        np.random.default_rng(a.shuffle).shuffle(plist)
+
     def gen():
-        for i, j in lib.pairs(a.pairs, a.minp_pair):
-            for desc, info in lib.seeds(i, j, a.dist, (nx, ny, zb)):
+        for i, j in plist:
+            for desc, info in lib.seeds(i, j, a.dist, (nx, ny, zb), reduce=not a.no_sym):
                 yield desc, info
     src = gen()
     buf_d = np.zeros((0, 8), np.int32); buf_i = np.zeros((0, 7), np.int32)
@@ -276,7 +352,7 @@ def main():
             b.place(slots[n:], empty)
             b.active[slots[n:]] = False
 
-    say(f"start rule={a.rule} objects={len(lib.objs)} lists={len(lib.lists)} dist={a.dist} pairs={a.pairs} minp_pair={a.minp_pair} box={nx}x{ny}x{zb} "
+    say(f"start rule={a.rule} objects={len(lib.objs)} lists={len(lib.lists)} dist={a.dist} pairs={a.pairs} minp_pair={a.minp_pair} sym={not a.no_sym} order={a.order} box={nx}x{ny}x{zb} "
         f"batch=2x{a.batch} chunk={a.chunk} win={a.win} tmax={a.tmax}")
     for b in batches:
         give(b, np.arange(a.batch)); b.run_chunk()
@@ -284,6 +360,9 @@ def main():
     age_sum = 0
     t0 = time.time(); last = t0
     while any(b.active.any() for b in batches):
+        pz = pausectl.wait(say)                 # bench.py が測っている間は止まる
+        if pz:
+            t0 += pz; last += pz
         for b in batches:
             st, info, meta = b.wait()
             done = np.nonzero((st != 0) & b.active)[0]
