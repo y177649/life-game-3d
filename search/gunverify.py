@@ -1,0 +1,96 @@
+"""グライダー銃の候補を CPU で確かめる（2次元・3次元どちらでも動く）。
+
+候補を、GPU で使ったより大きな吸収壁の箱の中央に置いて動かし直す。
+最後の区間で状態が周期 p でくり返し、しかも1周期ごとに壁に届くセルがあれば「銃」と判定する。
+大きな箱で確かめるのは、壁にぶつかって起きた反応（壁が原因のにせ物）を除くため。
+"""
+import numpy as np
+from scipy.ndimage import label
+
+
+def rule_table(rule, ndim=3):
+    """3D は Bays 式 "生存/誕生"（例 "5,7/6"）、2D は "B3/S23" も受け付ける。index = 2*隣の数 + 生死"""
+    t = np.zeros(2 * 3 ** ndim, np.int8)
+    if rule.upper().startswith("B"):
+        b, s = rule.upper().split("/")
+        surv, birth = [int(c) for c in s[1:]], [int(c) for c in b[1:]]
+    else:
+        e, f = rule.split("/")
+        surv, birth = [int(v) for v in e.split(",") if v], [int(v) for v in f.split(",") if v]
+    for n in birth:
+        t[2 * n] = 1
+    for n in surv:
+        t[2 * n + 1] = 1
+    return t
+
+
+def step(c, tbl):
+    """吸収壁つきの1世代。返り値: (次の状態, 壁で消えた数)"""
+    nd = c.ndim
+    p = np.pad(c, 1)
+    s = -c.astype(np.int16)
+    for off in np.ndindex(*(3,) * nd):
+        s = s + p[tuple(slice(o, o + n) for o, n in zip(off, c.shape))]
+    c = tbl[2 * s + c]
+    wall = np.zeros(c.shape, bool)
+    for ax in range(nd):
+        idx = [slice(None)] * nd
+        idx[ax] = [0, -1]
+        wall[tuple(idx)] = True
+    k = int(c[wall].sum())
+    c[wall] = 0
+    return c, k
+
+
+def place(cells, shape):
+    a = np.array(cells); a = a - a.min(0)
+    c = np.zeros(shape, np.int8)
+    off = (np.array(shape) - (a.max(0) + 1)) // 2
+    c[tuple((a + off).T)] = 1
+    return c
+
+
+def run(c, tbl, T, H):
+    """T 世代動かし、最後の H 世代の状態（bytes）と消えた数を返す"""
+    states, kills = [], []
+    for t in range(T):
+        c, k = step(c, tbl)
+        if t >= T - H:
+            states.append(np.packbits(c).tobytes()); kills.append(k)
+        if not c.any():
+            return c, [], []
+    return c, states, kills
+
+
+def periodic(states, kills, pmax, window):
+    """最後の window 世代が周期 p でくり返すなら (p, 1周期に消える数)"""
+    if len(states) < window + pmax:
+        return None
+    for p in range(1, pmax + 1):
+        if all(states[-1 - i] == states[-1 - i - p] for i in range(window)):
+            return p, sum(kills[-p:])
+    return None
+
+
+def verify(cells, rule, shape, T=1200, pmax=256, window=256):
+    """返り値: None（銃ではない）か dict(period, kill_per_period, final)"""
+    nd = len(shape)
+    tbl = rule_table(rule, nd)
+    c = place(cells, shape)
+    c, states, kills = run(c, tbl, T, window + pmax)
+    r = periodic(states, kills, pmax, window)
+    if not r or r[1] == 0:
+        return None
+    return {"period": r[0], "kill_per_period": r[1], "final": c}
+
+
+def emitted_objects(final, tbl_rule, min_dist=6):
+    """最終状態を塊に分けて、壁の近く（＝外へ向かっているもの）の塊の座標を返す"""
+    lab, n = label(final, np.ones((3,) * final.ndim))
+    out = []
+    for i in range(1, n + 1):
+        q = np.argwhere(lab == i)
+        near = min(min(q[:, a].min(), final.shape[a] - 1 - q[:, a].max()) for a in range(final.ndim))
+        if near <= min_dist:
+            out.append(q)
+    return out
