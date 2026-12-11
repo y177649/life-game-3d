@@ -23,6 +23,7 @@ OUTDIR/summary.json      ルールごとの合計（ルールを切り替える�
 OUTDIR/candidates.jsonl  cand / long の種（確認前）
 OUTDIR/guns.jsonl        大きな箱でも周期的にセルを外へ出し続けた種（銃の候補）。RLE3 も OUTDIR に書き出す
 OUTDIR/oscillators.jsonl 周期 3 以上の振動子になった種の例
+OUTDIR/escapes.jsonl     --track のとき、壁まで何かが出ていってから決着した種の例（グライダーなどを出す種。escapes.py で調べる）
 """
 import argparse
 import hashlib
@@ -81,6 +82,8 @@ def main():
     ap.add_argument("--pad", type=int, default=24, help="確認用の箱を各辺この分だけ大きくする")
     ap.add_argument("--keep-osc", type=int, default=5)
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--track", action="store_true", help="壁まで何かが出ていった種（グライダーなどを出した種）を数える")
+    ap.add_argument("--keep-esc", type=int, default=200, help="--track のとき、ルールごとに残す例の数")
     a = ap.parse_args()
     assert a.pmax + a.win < a.H
 
@@ -97,6 +100,8 @@ def main():
         return kern[rule]
 
     batches = [gungpu.Batch(kernels(a.rules[0]), a.batch, a.H, a.chunk, a.pmax, a.win, a.tmax) for _ in range(2)]
+    for b in batches:
+        b.track = a.track
     vshape = (nx + 2 * a.pad, ny + 2 * a.pad, zb + 2 * a.pad)
     pool = ProcessPoolExecutor(max_workers=a.workers)
     pending = []          # 2段目（大きな箱）
@@ -175,7 +180,7 @@ def main():
                 b.run_chunk()
             cnt = np.zeros(5, np.int64)            # 決着の種類ごとの数
             per = np.zeros(a.pmax + 1, np.int64)   # settled の周期ごとの数
-            age_sum = 0; ncand = 0
+            age_sum = 0; ncand = 0; nesc = 0; esc_kept = 0
             t0 = time.time(); last = t0
             stop = False
             while not stop:
@@ -183,6 +188,18 @@ def main():
                 for b in batches:
                     st, info, meta = b.wait()
                     done = np.nonzero(st)[0]
+                    if a.track and len(done):
+                        ktot, kfirst, _ = b.tracked()
+                        sd0 = st[done]
+                        esc = done[((sd0 == gungpu.ST_EMPTY) | (sd0 == gungpu.ST_SETTLED)) & (ktot[done] > 0)]
+                        nesc += len(esc)
+                        for i in esc[: max(0, a.keep_esc - esc_kept)]:
+                            esc_kept += 1
+                            write("escapes.jsonl", {"rule": rule, "salt": salt, "id": int(b.ids[i]),
+                                                    "status": gungpu.STATUS_NAMES[int(st[i])], "period": int(info[i]),
+                                                    "kills": int(ktot[i]), "first_kill": int(kfirst[i]),
+                                                    "age": int(b.gen - b.birth[i]), "sym_size": meta[i].tolist(),
+                                                    "cells": np.argwhere(b.initial(i)).tolist()})
                     if len(done):
                         sd = st[done]
                         cnt += np.bincount(sd, minlength=5)
@@ -221,19 +238,22 @@ def main():
                     el = time.time() - t0; n = int(cnt.sum())
                     say(f"{rule}: {n} soups, {n / el:.0f}/s, 平均 {age_sum / max(1, n):.1f} 世代, "
                         f"empty {cnt[1]} settled {cnt[2]} cand {cnt[3]} long {cnt[4]}, p>=3 {int(per[3:].sum())}, "
-                        f"確認 {stat['shape_done']}/{stat['cand']} 別の形 {stat['unique']} 大きな箱 {stat['verified']} (銃 {stat['guns']}) "
+                        + (f"外へ出た {nesc}, " if a.track else "")
+                        + f"確認 {stat['shape_done']}/{stat['cand']} 別の形 {stat['unique']} 大きな箱 {stat['verified']} (銃 {stat['guns']}) "
                         f"待ち {len(pending1)}+{len(pending)} 捨てた {stat['dropped']}")
                     last = time.time()
             el = time.time() - t0; n = int(cnt.sum())
             s = summary.setdefault(rule, {"soups": 0, "seconds": 0, "empty": 0, "settled": 0, "cand": 0, "long": 0, "periods": {}})
             s["soups"] += n; s["seconds"] += round(el)
+            if a.track:
+                s["escaped"] = s.get("escaped", 0) + nesc
             for j, name in ((1, "empty"), (2, "settled"), (3, "cand"), (4, "long")):
                 s[name] += int(cnt[j])
             for p in np.nonzero(per)[0]:
                 s["periods"][str(p)] = s["periods"].get(str(p), 0) + int(per[p])
             json.dump(summary, open(summary_path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
             say(f"done {rule}: {n} soups in {el:.0f}s ({n / max(el, 1e-9):.0f}/s), 平均 {age_sum / max(1, n):.1f} 世代, "
-                f"cand {cnt[3]} long {cnt[4]} (新しいもの {ncand}); total {s['soups']}")
+                f"cand {cnt[3]} long {cnt[4]} (新しいもの {ncand})" + (f", 外へ出た {nesc}" if a.track else "") + f"; total {s['soups']}")
     while pending1 or pending:
         collect()
         time.sleep(1)
