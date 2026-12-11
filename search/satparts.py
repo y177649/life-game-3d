@@ -2,7 +2,8 @@
 
 mode emitter : 周期 p で、毎周期グライダーを1つ外へ出し続ける形（＝グライダー銃そのもの）
 mode eater   : 飛んできたグライダーを消して、自分は元に戻る静物（銃の余計な出力を消す部品）
-mode reflector: 飛んできたグライダーの向きを変えて送り出し、自分は元に戻る静物（グライダーの輪を作る部品）
+mode reflector: 飛んできたグライダーの向きを変えて送り出し、自分は元に戻る静物（グライダーの輪を作る部品）。
+                dout の x の成分が 0 でなければ、左右に1つずつ出す（グライダーを2つに増やす splitter）
 
 書き方（どちらも同じ考え方）
   箱 B の中のセルは未知（SAT の変数）。B の外は「グライダーがそのまま飛んでいる状態」に固定する。
@@ -21,6 +22,7 @@ usage:
   python satparts.py emitter OUT.jsonl --rule 4,5/5 --p 16 20 24 --box 6,8,8 --lat 0 1 -1 --secs 600 --workers 4
   python satparts.py eater   OUT.jsonl --rule 4,5/5 --cat 4 5 --N 16 --lat 0 1 -1 --secs 300 --workers 4
   python satparts.py reflector OUT.jsonl --rule 4,5/5 --cat 4 --N 24 --dout 0,-1,-1 0,1,-1 --lat 0 1 -1 --secs 600
+  python satparts.py reflector OUT.jsonl --rule 4,5/5 --cat 4 --N 24 --dout -1,1,0 -1,0,1 -1,-1,0 -1,0,-1   # splitter
   python satparts.py minp --rule 4,5/5        # グライダーの列が互いにぶつからない最小の周期
 """
 import argparse
@@ -551,7 +553,9 @@ def check_eater(g, cat, glider, steps=200):
 # ---------------------------------------------------------------- reflector（グライダーの向きを変える静物）
 def reflector(g, cs, N, lat, dout, sym, secs, workers, kmax=40, gap=3, banned=()):
     """静物 E に +y+z へ進むグライダーを当て、N 世代後に E が元に戻り、残りが dout（4 世代あたりの移動）へ
-    進む物体になる形を探す。最後の 4 世代で「C から 3 以上離れた場所の状態が、4 世代でちょうど dout ずれる」ことを課す。"""
+    進む物体になる形を探す。最後の 4 世代で「C から 3 以上離れた場所の状態が、4 世代でちょうど dout ずれる」ことを課す。
+    対称のとき dout は x が小さい側の物体の向き。x の成分が 0 でなければ、x が大きい側には鏡映の向き（x の符号が逆）へ
+    もう1つ出ていく＝グライダーを2つに増やす形（splitter）になる。"""
     m2 = 2
     wx, wy, wz = extent(g)
     sym = sym and g.sym
@@ -564,8 +568,11 @@ def reflector(g, cs, N, lat, dout, sym, secs, workers, kmax=40, gap=3, banned=()
     ent = wy + gap + m2 + 2                    # 入ってくる側の余白
     ey = out_m if dout[1] < 0 else m2         # 入ってくる側（-y）にも出ていく場合は余白を広げる
     ez = out_m if dout[2] < 0 else m2
-    L = [max(csx, wx) + 2 * m2, max(ent, ey) + cs + (out_m if dout[1] > 0 else m2),
+    xm = out_m if dout[0] != 0 else m2          # x の向きへ出ていくなら x の両側にも余白
+    L = [max(csx, wx) + 2 * xm, max(ent, ey) + cs + (out_m if dout[1] > 0 else m2),
          max(ent, ez) + cs + (out_m if dout[2] > 0 else m2)]
+    if dout[0] != 0 and not sym:
+        return None, "BAD_DIR"                 # 対称でないときは x の向きは扱わない
     if sym and (L[0] - 1 - g.xc2) % 2:
         L[0] += 1
     L = tuple(L)
@@ -637,8 +644,22 @@ def reflector(g, cs, N, lat, dout, sym, secs, workers, kmax=40, gap=3, banned=()
     return {"catalyst": cat, "glider": sorted(g0), "box": list(L), "dout": list(dout)}, status
 
 
+def clusters(cells, dist=2):
+    """距離 dist 以内でつながるセルを1つの物体にまとめる"""
+    cells = list(map(tuple, cells)); left = set(cells); out = []
+    while left:
+        st = [left.pop()]; grp = set(st)
+        while st:
+            c = st.pop()
+            for q in list(left):
+                if max(abs(q[0] - c[0]), abs(q[1] - c[1]), abs(q[2] - c[2])) <= dist:
+                    left.discard(q); grp.add(q); st.append(q)
+        out.append(grp)
+    return out
+
+
 def check_reflector(g, cat, glider, steps=120):
-    """端のない空間で動かし、触媒が元に戻って、残りが入ってきた向きとは違う向きへ進む物体になるか"""
+    """端のない空間で動かし、触媒が元に戻って、残りが進む物体（1つ以上）になるか。物体ごとに周期と移動を返す"""
     c0 = set(map(tuple, cat))
     if life(c0, g.S, g.B) != c0:
         return {"ok": False, "why": "触媒が静物でない"}
@@ -648,10 +669,14 @@ def check_reflector(g, cat, glider, steps=120):
     rest = s - c0
     if not rest:
         return {"ok": False, "why": "何も出ない（eater）"}
-    m = motion(rest, g.S, g.B)
-    if not m:
-        return {"ok": False, "why": f"残り {len(rest)} セルが進む物体でない"}
-    return {"ok": True, "period": m[0], "move": list(m[1]), "cells": len(rest), "same_dir": list(m[1]) == [v * m[0] // g.p for v in g.d]}
+    objs = []
+    for grp in clusters(rest):
+        m = motion(grp, g.S, g.B)
+        if not m:
+            return {"ok": False, "why": f"残りの {len(grp)} セルの塊が進む物体でない"}
+        objs.append({"period": m[0], "move": list(m[1]), "cells": len(grp),
+                     "same_dir": list(m[1]) == [v * m[0] // g.p for v in g.d]})
+    return {"ok": True, "objects": objs, "n": len(objs)}
 
 
 # ---------------------------------------------------------------- main

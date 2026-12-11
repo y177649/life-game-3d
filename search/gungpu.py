@@ -161,7 +161,7 @@ __device__ __forceinline__ int cellR(unsigned key, float dens, int sx, int sy, i
 // sym: 0 なし, 1 x鏡映, 2 x,y鏡映, 3 x,y,z鏡映, 4 z軸180度回転, 5 y=z対角, 6 x鏡映+対角
 extern "C" __global__ void seed(W* __restrict__ w, W* __restrict__ init, unsigned char* __restrict__ meta,
                                 const int* __restrict__ slots, const unsigned* __restrict__ ids, int nlist,
-                                unsigned salt, int* __restrict__ bg, int g)
+                                unsigned salt, int* __restrict__ bg, int g, int* __restrict__ ktot, int* __restrict__ kfirst)
 {
     int t = blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= nlist * NXY) return;
@@ -173,7 +173,7 @@ extern "C" __global__ void seed(W* __restrict__ w, W* __restrict__ init, unsigne
     int span = SMAX - SMIN + 1;
     int sx = SMIN + (int)(p2 % span), sy = SMIN + (int)((p2 / span) % span), sz = SMIN + (int)((p2 / (span * span)) % span);
     int sym = (int)((p2 / (span * span * span)) % 7U);
-    if (r == 0) { meta[4 * b] = sym; meta[4 * b + 1] = sx; meta[4 * b + 2] = sy; meta[4 * b + 3] = sz; bg[b] = g; }
+    if (r == 0) { meta[4 * b] = sym; meta[4 * b + 1] = sx; meta[4 * b + 2] = sy; meta[4 * b + 3] = sz; bg[b] = g; ktot[b] = 0; kfirst[b] = -1; }
     int mx = (sym == 1 || sym == 2 || sym == 3 || sym == 4 || sym == 6), my = (sym == 2 || sym == 3), mz = (sym == 3);
     int cx = mx ? 2 * sx : sx, cy = my ? 2 * sy : sy, cz = mz ? 2 * sz : sz;
     if (sym == 5 || sym == 6) { int m = cy > cz ? cy : cz; cy = cz = m; }
@@ -194,6 +194,53 @@ extern "C" __global__ void seed(W* __restrict__ w, W* __restrict__ init, unsigne
     }
     size_t o = (size_t)b * NXY + r;
     w[o] = word; init[o] = word;
+}
+
+// 部品を組み合わせた種を slots の場所に入れる（振動子どうしの衝突などを調べるとき）。
+// desc は種ごとに int 8 個: (一覧の番号, dx, dy, dz) × 2。番号が負の部品は使わない。
+// 一覧 cl のセルは x | y << 8 | z << 16 に詰めてあり、cloff[id]〜cloff[id+1] が番号 id の部品。
+extern "C" __global__ void place(W* __restrict__ w, W* __restrict__ init, unsigned char* __restrict__ meta,
+                                 const int* __restrict__ slots, const int* __restrict__ desc, int nlist,
+                                 const int* __restrict__ cl, const int* __restrict__ cloff, int* __restrict__ bg, int g,
+                                 int* __restrict__ ktot, int* __restrict__ kfirst)
+{
+    int t = blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= nlist * NXY) return;
+    int j = t / NXY, r = t - j * NXY, X = r / NY, Y = r - X * NY;
+    int b = slots[j];
+    const int* d = desc + 8 * j;
+    W word = 0;
+    for (int part = 0; part < 2; part++) {
+        int id = d[4 * part];
+        if (id < 0) continue;
+        int ox = d[4 * part + 1], oy = d[4 * part + 2], oz = d[4 * part + 3], e = cloff[id + 1];
+        for (int k = cloff[id]; k < e; k++) {
+            int c = cl[k];
+            int x = (c & 255) + ox, y = ((c >> 8) & 255) + oy, z = ((c >> 16) & 255) + oz;
+            if (x == X && y == Y && z >= 0 && z < ZB) word |= (W)1 << z;
+        }
+    }
+    size_t o = (size_t)b * NXY + r;
+    w[o] = word; init[o] = word;
+    if (r == 0) { meta[4 * b] = 255; meta[4 * b + 1] = 0; meta[4 * b + 2] = 0; meta[4 * b + 3] = 0; bg[b] = g; ktot[b] = 0; kfirst[b] = -1; }
+}
+
+// 種ごとに、生まれてから壁で消えたセルの合計と、最初に消えた世代（年齢）、最後の盤面のハッシュを記録する
+// （グライダーを当てる探索で「グライダーの行き先が変わったか」「触媒が元に戻ったか」を調べるため）
+extern "C" __global__ void acc(const unsigned* __restrict__ hist, const unsigned* __restrict__ khist, const int* __restrict__ bg,
+                               int g, int chunk, int nslot, int nsoup, int* __restrict__ ktot, int* __restrict__ kfirst,
+                               unsigned* __restrict__ last)
+{
+    int s = blockIdx.x * blockDim.x + threadIdx.x;
+    if (s >= nsoup) return;
+    int b0 = bg[s], tot = ktot[s], first = kfirst[s];
+    for (int j = g - chunk; j < g; j++) {
+        if (j < b0) continue;
+        unsigned k = khist[(size_t)(j % nslot) * nsoup + s];
+        if (k) { tot += (int)k; if (first < 0) first = j - b0 + 1; }
+    }
+    ktot[s] = tot; kfirst[s] = first;
+    last[s] = hist[(size_t)((g - 1) % nslot) * nsoup + s];
 }
 '''
 
@@ -241,7 +288,7 @@ class Kernels:
         nvrtc.nvrtcDestroyProgram(C.byref(prog))
         self.mod = C.c_void_p(); _chk(cu.cuModuleLoadData(C.byref(self.mod), cubin), "cuModuleLoadData")
         self.fn = {}
-        for name in ("step", "check", "seed"):
+        for name in ("step", "check", "seed", "place", "acc"):
             f = C.c_void_p(); _chk(cu.cuModuleGetFunction(C.byref(f), self.mod, name.encode()), "fn " + name)
             self.fn[name] = f
 
@@ -290,6 +337,11 @@ class Batch:
         self.hstatus = _host(batch, C.c_int32); self.hinfo = _host(batch, C.c_int32)
         self.hmeta = _host(batch * 4, C.c_uint8).reshape(batch, 4)
         self.hslots = _host(batch, C.c_int32); self.hids = _host(batch, C.c_uint32)
+        self.ddesc = _alloc(batch * 8 * 4); self.hdesc = _host(batch * 8, C.c_int32).reshape(batch, 8)
+        self.dcl = self.dcloff = None
+        self.track = False                          # acc で消えた数の合計などを記録するか
+        self.dktot, self.dkfirst, self.dlast = _alloc(batch * 4), _alloc(batch * 4), _alloc(batch * 4)
+        self.hktot = _host(batch, C.c_int32); self.hkfirst = _host(batch, C.c_int32); self.hlast = _host(batch, C.c_uint32)
         self.gen = 0
         self.birth = np.zeros(batch, np.int64)     # 種を入れた世代（ホスト側の控え）
         self.ids = np.zeros(batch, np.uint64)
@@ -316,8 +368,41 @@ class Batch:
         _chk(gpu3d.cu.cuMemcpyHtoDAsync_v2(self.dslots.value, self.hslots.ctypes.data, n * 4, st), "HtoD slots")
         _chk(gpu3d.cu.cuMemcpyHtoDAsync_v2(self.dids.value, self.hids.ctypes.data, n * 4, st), "HtoD ids")
         _launch(self.k.fn["seed"], n * self.per, st, self.work[0], self.init, self.dmeta, self.dslots, self.dids,
-                C.c_int(n), C.c_uint(salt & 0xFFFFFFFF), self.dbg, C.c_int(self.gen))
+                C.c_int(n), C.c_uint(salt & 0xFFFFFFFF), self.dbg, C.c_int(self.gen), self.dktot, self.dkfirst)
         self.birth[slots] = self.gen; self.ids[slots] = ids
+
+    def set_lists(self, lists):
+        """部品のセルの一覧（[[(x, y, z), ...], ...]、座標は 0〜255）を GPU に置く。place() はこの番号で部品を指す"""
+        off = np.zeros(len(lists) + 1, np.int32); flat = []
+        for i, cells in enumerate(lists):
+            a = np.asarray(cells, np.int32).reshape(-1, 3)
+            assert a.size == 0 or (a.min() >= 0 and a.max() < 256)
+            flat.append(a[:, 0] | (a[:, 1] << 8) | (a[:, 2] << 16))
+            off[i + 1] = off[i] + len(a)
+        flat = np.ascontiguousarray(np.concatenate(flat + [np.zeros(1, np.int32)]).astype(np.int32))
+        for d in (self.dcl, self.dcloff):
+            if d is not None:
+                cu.cuMemFree_v2(d)
+        self.dcl, self.dcloff = _alloc(flat.nbytes), _alloc(off.nbytes)
+        st = self.stream
+        _chk(gpu3d.cu.cuMemcpyHtoDAsync_v2(self.dcl.value, flat.ctypes.data, flat.nbytes, st), "HtoD cl")
+        _chk(gpu3d.cu.cuMemcpyHtoDAsync_v2(self.dcloff.value, off.ctypes.data, off.nbytes, st), "HtoD cloff")
+        _chk(cu.cuStreamSynchronize(st), "sync")
+
+    def place(self, slots, desc, ids=None):
+        """slots の場所に、部品を組み合わせた種を入れる。desc: (n, 8) の int（(一覧の番号, dx, dy, dz) × 2、番号 -1 は使わない）"""
+        n = len(slots)
+        if n == 0:
+            return
+        self.hslots[:n] = slots; self.hdesc[:n] = desc
+        st = self.stream
+        _chk(gpu3d.cu.cuMemcpyHtoDAsync_v2(self.dslots.value, self.hslots.ctypes.data, n * 4, st), "HtoD slots")
+        _chk(gpu3d.cu.cuMemcpyHtoDAsync_v2(self.ddesc.value, self.hdesc.ctypes.data, n * 32, st), "HtoD desc")
+        _launch(self.k.fn["place"], n * self.per, st, self.work[0], self.init, self.dmeta, self.dslots, self.ddesc,
+                C.c_int(n), self.dcl, self.dcloff, self.dbg, C.c_int(self.gen), self.dktot, self.dkfirst)
+        self.birth[slots] = self.gen
+        if ids is not None:
+            self.ids[slots] = ids
 
     def load(self, idx, cells):
         """idx 番目に、指定した状態（(NX,NY,ZB) の 0/1）を入れる（確認用・候補の再確認用）"""
@@ -342,10 +427,19 @@ class Batch:
         _chk(gpu3d.cu.cuMemcpyDtoHAsync_v2(self.hstatus.ctypes.data, self.dstatus.value, self.batch * 4, st), "DtoH")
         _chk(gpu3d.cu.cuMemcpyDtoHAsync_v2(self.hinfo.ctypes.data, self.dinfo.value, self.batch * 4, st), "DtoH")
         _chk(gpu3d.cu.cuMemcpyDtoHAsync_v2(self.hmeta.ctypes.data, self.dmeta.value, self.batch * 4, st), "DtoH")
+        if self.track:
+            _launch(self.k.fn["acc"], self.batch, st, self.dhist, self.dkhist, self.dbg, C.c_int(self.gen), C.c_int(self.chunk),
+                    H, C.c_int(self.batch), self.dktot, self.dkfirst, self.dlast)
+            for h, d in ((self.hktot, self.dktot), (self.hkfirst, self.dkfirst), (self.hlast, self.dlast)):
+                _chk(gpu3d.cu.cuMemcpyDtoHAsync_v2(h.ctypes.data, d.value, self.batch * 4, st), "DtoH")
 
     def wait(self):
         _chk(cu.cuStreamSynchronize(self.stream), "sync")
         return self.hstatus.copy(), self.hinfo.copy(), self.hmeta.copy()
+
+    def tracked(self):
+        """track = True のとき、wait() のあとに呼ぶ: (消えた数の合計, 最初に消えた年齢（なければ -1）, 最後のハッシュ)"""
+        return self.hktot.copy(), self.hkfirst.copy(), self.hlast.copy()
 
     def initial(self, idx):
         """idx 番目の種の初期状態（(NX,NY,ZB) の 0/1）。wait() のあと、refill() の前に呼ぶ"""
