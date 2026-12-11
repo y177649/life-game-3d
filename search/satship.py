@@ -12,7 +12,10 @@ import json
 import sys
 import time
 
-from ortools.sat.python import cp_model
+try:
+    from ortools.sat.python import cp_model
+except ImportError:   # Windows のスマート アプリ コントロールが pandas を止める PC では、ソルバー本体を直接使う（satcore.py）
+    import satcore as cp_model
 
 
 def parse(rule):
