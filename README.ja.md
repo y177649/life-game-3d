@@ -160,6 +160,8 @@ life-game-3d/
 ├── lifegame3d_glider.py     # 3次元、Bays 4555 のグライダー4体
 ├── view3d.py                # 3次元版で共通の更新・描画処理
 ├── search/                  # 宇宙船・グライダー銃の探索コードと、見つけた宇宙船（search/README.md）
+├── tests/                   # テスト（pytest。GPU は不要）
+├── docs/                    # STATUS.md（今の状況）と RESEARCH_LOG.md（研究ノート）
 ├── requirements.txt
 ├── CITATION.cff
 └── LICENSE

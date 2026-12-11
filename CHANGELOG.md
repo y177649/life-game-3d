@@ -8,6 +8,7 @@
 - グライダー銃の GPU 探索（`search/gungpu.py`, `search/gunsearch_gpu.py`）と CPU での確認（`search/gunverify.py`）
 - テスト（`tests/`）と GitHub Actions での自動テスト
 - `.gitattributes`（改行を LF にそろえる）
+- `CLAUDE.md`、`docs/STATUS.md`（今の状況と次にやること）、`docs/RESEARCH_LOG.md`（研究ノート）
 
 ## [0.2.0] - 2026-12-11
 

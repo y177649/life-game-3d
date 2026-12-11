@@ -160,6 +160,8 @@ life-game-3d/
 ├── lifegame3d_glider.py     # 3D, four Bays 4555 gliders
 ├── view3d.py                # Shared update and rendering code for 3D
 ├── search/                  # Spaceship and glider-gun search code, found ships (see search/README.md)
+├── tests/                   # Tests (pytest; no GPU needed)
+├── docs/                    # STATUS.md (current status) and RESEARCH_LOG.md (research notes, Japanese)
 ├── requirements.txt
 ├── CITATION.cff
 └── LICENSE
