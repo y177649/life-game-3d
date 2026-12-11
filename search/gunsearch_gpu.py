@@ -1,9 +1,10 @@
 """3次元のグライダー銃のランダム探索（GPU で種を大量に動かし、CPU で候補を確かめる）
 
 usage:
-  python gunsearch_gpu.py OUTDIR [--rules 5,7/6 4,5/5 ...] [--slice 600] [--hours 8] [--box 32,32,32]
+  python gunsearch_gpu.py OUTDIR [--rules 5,7/6 4,5/5:3 ...] [--slice 600] [--hours 8] [--cycles 0] [--box 32,32,32]
                           [--batch 16384] [--chunk 8] [--H 512] [--pmax 480] [--win 4] [--tmax 4096]
-                          [--workers 2] [--pad 24] [--keep-osc 5] [--seed N]
+                          [--workers 2] [--pad 24] [--keep-osc 5] [--seed N] [--smin 4 --smax 8 --dmin 0.2 --dmax 0.5]
+                          [--track --keep-esc 200]
 
 仕組み（2026-12-12 に作り直した。前の版は種を 1024 世代ずつ動かしていた）
 - 種はふつう 5〜35 世代で消えるか止まる。GPU で chunk 世代ごとに「決着したか」を調べ、
@@ -16,7 +17,8 @@ usage:
 - CPU での確認は2段。1段目で同じ箱のまま落ち着いた形を求め、同じ形の候補をまとめる（壁に触れて
   セルを失い続けるだけのにせの候補が多いルールがあるため）。2段目で大きな箱に入れ、くり返したらすぐ止めて判定する。
 - 周期 3 以上の振動子に落ち着いた種は、ルール・周期ごとに最初の keep-osc 個を oscillators.jsonl に残す（銃の部品の候補）。
-- ルールを1つずつ slice 秒ずつ順番に探し、hours 時間たつまで何周もくり返す。
+- ルールを1つずつ slice 秒ずつ順番に探し、hours 時間たつまで（--cycles を指定したらその周数まで）何周もくり返す。
+  「4,5/5:3」のように重みを付けると、そのルールは slice の 3 倍の時間を使う。
 
 OUTDIR/progress.log      進み具合（調べた数、速さ、決着の内訳）
 OUTDIR/summary.json      ルールごとの合計（ルールを切り替えるたびに書き直す）
@@ -71,6 +73,7 @@ def main():
     ap.add_argument("--rules", nargs="*", default=DEFAULT_RULES)
     ap.add_argument("--slice", type=float, default=600)
     ap.add_argument("--hours", type=float, default=8)
+    ap.add_argument("--cycles", type=int, default=0, help="ルールの一覧を何周したら終えるか（0 なら hours まで）")
     ap.add_argument("--box", default="32,32,32")
     ap.add_argument("--batch", type=int, default=16384, help="1つの束の種の数（束は2つを交互に使う）")
     ap.add_argument("--chunk", type=int, default=8, help="何世代ごとに決着を調べるか")
@@ -82,10 +85,21 @@ def main():
     ap.add_argument("--pad", type=int, default=24, help="確認用の箱を各辺この分だけ大きくする")
     ap.add_argument("--keep-osc", type=int, default=5)
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--smin", type=int, default=4, help="種の一辺（対称にする前）の最小")
+    ap.add_argument("--smax", type=int, default=8, help="種の一辺（対称にする前）の最大")
+    ap.add_argument("--dmin", type=float, default=0.2, help="種の密度の最小")
+    ap.add_argument("--dmax", type=float, default=0.5, help="種の密度の最大")
     ap.add_argument("--track", action="store_true", help="壁まで何かが出ていった種（グライダーなどを出した種）を数える")
     ap.add_argument("--keep-esc", type=int, default=200, help="--track のとき、ルールごとに残す例の数")
     a = ap.parse_args()
     assert a.pmax + a.win < a.H
+    # "4,5/5:3" のように書くと、そのルールの持ち時間を slice の 3 倍にする
+    weight = {}
+    rules = []
+    for r in a.rules:
+        r, _, w = r.partition(":")
+        rules.append(r); weight[r] = float(w) if w else 1.0
+    a.rules = rules
 
     import gungpu
     import ship_info
@@ -96,7 +110,7 @@ def main():
 
     def kernels(rule):
         if rule not in kern:
-            kern[rule] = gungpu.Kernels(rule, nx, ny, zb)
+            kern[rule] = gungpu.Kernels(rule, nx, ny, zb, a.smin, a.smax, a.dmin, a.dmax)
         return kern[rule]
 
     batches = [gungpu.Batch(kernels(a.rules[0]), a.batch, a.H, a.chunk, a.pmax, a.win, a.tmax) for _ in range(2)]
@@ -163,10 +177,12 @@ def main():
                 open(os.path.join(a.out, name), "w", encoding="utf-8").write(ship_info.rle3(rec["cells"], rec["rule"], size=96))
             write("guns.jsonl", rec)
 
-    say(f"start box={nx}x{ny}x{zb} batch=2x{a.batch} chunk={a.chunk} pmax={a.pmax} win={a.win} tmax={a.tmax} "
+    say(f"start box={nx}x{ny}x{zb} soup={a.smin}..{a.smax} dens={a.dmin}..{a.dmax} batch=2x{a.batch} chunk={a.chunk} pmax={a.pmax} win={a.win} tmax={a.tmax} "
         f"verify box={vshape} runseed={runseed} rules={a.rules}")
     slice_no = 0
-    while time.time() < t_end:
+    cycle = 0
+    while time.time() < t_end and not (a.cycles and cycle >= a.cycles):
+        cycle += 1
         for rule in a.rules:
             if time.time() >= t_end:
                 break
@@ -184,7 +200,7 @@ def main():
             t0 = time.time(); last = t0
             stop = False
             while not stop:
-                stop = time.time() - t0 >= a.slice or time.time() >= t_end
+                stop = time.time() - t0 >= a.slice * weight[rule] or time.time() >= t_end
                 for b in batches:
                     st, info, meta = b.wait()
                     done = np.nonzero(st)[0]
