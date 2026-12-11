@@ -98,6 +98,10 @@ An exhaustive sweep over combinations of birth and survival counts on the 40³ l
 
 On the 40³ torus each glider returns to its initial position after 160 generations. The four gliders in `lifegame3d_glider.py` are placed so that they do not collide within 1,000 generations. No glider emerged spontaneously in 30 runs of 300 generations from random lattice-wide seeds, nor in 20,000 runs of 40 generations from small seeds of 3–4 cells per side. This is consistent with Bays (1987), who reported only a single observed glider.
 
+### 4.5 New spaceships in other Bays rules
+
+A GPU soup search over the 18 rules from Bays' papers (about 17–45 million symmetric soups per rule; code in `search/`) found four spaceships not present in Bays' papers, in Bentley's SAT catalogue, on the ConwayLife forum or on LifeWiki: a period-14 2c/7 glide-reflective ship and a period-8 c/2 ship in 3D5,7/6 (B6/S57), a period-4 c/4 ship in 3D2,5/5 (B5/S25), and a period-8 (0,1,1)c/2 ship in 3D5,8/5 (B5/S58). They were reported on the ConwayLife forum on 10 December 2026 (https://conwaylife.com/forums/viewtopic.php?t=7605). Patterns, rule ranges and smaller results (known gliders with tagalongs) are in `search/ships/` and `search/README.md`.
+
 ## 5. Limitations
 
 - **Finite lattice.** All results are reported for a 40³ torus only.
@@ -155,6 +159,7 @@ life-game-3d/
 ├── lifegame3d_balanced.py   # 3D, rule B5/S45 (Bays 4555)
 ├── lifegame3d_glider.py     # 3D, four Bays 4555 gliders
 ├── view3d.py                # Shared update and rendering code for 3D
+├── search/                  # Spaceship and glider-gun search code, found ships (see search/README.md)
 ├── requirements.txt
 ├── CITATION.cff
 └── LICENSE

@@ -1,0 +1,7 @@
+# 宇宙船探索（GPU のランダム探索）
+numpy<2
+scipy
+numba
+nvidia-cuda-nvrtc-cu12   # GPU のカーネルをその場でコンパイルする NVRTC（NVIDIA ドライバも必要）
+# SAT 探索（satship.py / sat_campaign.py）。numpy 2 を入れるので、別の仮想環境に入れる
+# ortools
