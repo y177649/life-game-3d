@@ -39,14 +39,23 @@ def dilate(cells, r):
     return np.unique((np.asarray(cells)[:, None, :] + cube[None]).reshape(-1, 3), axis=0)
 
 
-class Shots:
-    """グライダーの撃ち方（触媒ごと）を作る"""
+def load_ship(path, rule, index=0):
+    """escapes.py の結果（JSON）から、そのルールでよく出た宇宙船のセルを取り出す（index 番目に多いもの）"""
+    E = json.load(open(path, encoding="utf-8"))
+    return [tuple(c) for c in E[rule]["ships"][index]["example"]]
 
-    def __init__(self, lib, box, dist=2, gap=3, margin=2):
+
+class Shots:
+    """グライダー（宇宙船）の撃ち方（触媒ごと）を作る。
+    宇宙船は向きをそろえる（動かない軸を x、進む向きを +y, +z）。斜め (0,k,k) と軸方向 (0,0,k) の宇宙船を扱う。"""
+
+    def __init__(self, lib, box, dist=2, gap=3, margin=2, ship=None):
         self.lib, self.box, self.dist, self.gap, self.margin = lib, np.array(box), dist, gap, margin
-        g = P.Glider(lib.rule)
-        assert tuple(g.d) == (0, 1, 1) and g.p == 4
-        self.g = g
+        g = P.Glider(lib.rule, ship)
+        self.g, self.p, self.d = g, g.p, np.array(g.d)
+        k = int(np.gcd.reduce(self.d[self.d != 0]))
+        self.u = self.d // k                         # 進む向きの最小の一歩
+        assert tuple(self.u) in ((0, 1, 1), (0, 0, 1)), f"この向きの宇宙船は扱わない: {g.d}"
         self.frames = [np.array(sorted(f), np.int64) for f in g.frames]
         self.gshift = -np.min([f.min(0) for f in self.frames], 0)
         self.gid = []
@@ -58,40 +67,51 @@ class Shots:
         F = self.lib.foot[i][v]
         return (self.box - (F.max(0) + 1)) // 2
 
+    def lat(self, c):
+        """進む向きに沿って変わらない横の座標（斜めなら y−z、軸方向なら y）"""
+        c = np.asarray(c)
+        return c[..., 1] - c[..., 2] if self.u[1] else c[..., 1]
+
     def first_kill(self, tau, off):
-        """グライダーだけが進んだとき、最初に壁で消える年齢（tau: (n,)、off: (n, 3)。+y+z へ進むので y, z の上の壁だけ見ればよい）"""
+        """宇宙船だけが進んだとき、最初に壁で消える年齢（tau: (n,)、off: (n, 3)。+y, +z へ進むので上の壁だけ見ればよい）"""
         NX, NY, NZ = self.box
         T0 = np.full(len(tau), -1, np.int64)
-        for t in range(1, 4 * int(max(NY, NZ)) + 16):
-            k = tau + t; f = k % 4; sft = k // 4
-            hy = self.fmax[f, 1] + sft + off[:, 1]; hz = self.fmax[f, 2] + sft + off[:, 2]
-            hit = (T0 < 0) & ((hy >= NY - 1) | (hz >= NZ - 1))
+        tmax = self.p * (int(max(NY, NZ)) + 8) // max(1, int(self.d.max())) + 4 * self.p
+        for t in range(1, tmax):
+            k = tau + t; f = k % self.p
+            hi = self.fmax[f] + (k // self.p)[:, None] * self.d[None] + off
+            hit = (T0 < 0) & ((hi[:, 1] >= NY - 1) | (hi[:, 2] >= NZ - 1))
             T0[hit] = t
             if (T0 >= 0).all():
                 break
         return T0
 
     def shots(self, i, v):
-        """部品 i・向き v に当てるグライダー: τ (n,)、off (n, 3)、T0 (n,)"""
+        """部品 i・向き v に当てる宇宙船: τ (n,)、off (n, 3)、T0 (n,)。
+        置き方 off = (l1, l2, 0) + s·u。横 (l1, l2) ごとに、通り道が足跡から距離 dist 以内を通るなら、
+        足跡から gap 以上離れている最後の s から撃つ"""
         F = self.lib.foot[i][v] + self.base(i, v)
         D = enc(dilate(F, self.dist)); G = enc(dilate(F, self.gap - 1))
         lo, hi = F.min(0), F.max(0)
-        oxs = np.arange(lo[0] - self.dist - 6, hi[0] + self.dist + 2)
-        dls = np.arange(lo[1] - hi[2] - self.dist - 8, hi[1] - lo[2] + self.dist + 8)      # δ = oy − oz
-        oys = np.arange(-8, int(self.box[1]) + 8)
+        fx0, fx1 = self.fmin[:, 0].min(), self.fmax[:, 0].max()
+        l1s = np.arange(lo[0] - self.dist - fx1, hi[0] + self.dist - fx0 + 1)
+        qF = self.lat(F); allf = np.concatenate(self.frames); qf = self.lat(allf)
+        w = 2 * self.dist + 1
+        l2s = np.arange(qF.min() - qf.max() - w, qF.max() - qf.min() + w + 1)
+        ss = np.arange(lo[2] - 2 * (self.gap + int(np.ptp(allf[:, 2]))) - 8 - (int(np.ptp(qF)) + w if self.u[1] else 0), hi[2] + 3)
         taus, offs = [], []
         for tau, fr in enumerate(self.frames):
-            X, DL, OY = np.meshgrid(oxs, dls, oys, indexing="ij")
-            off = np.stack([X, OY, OY - DL], -1).reshape(-1, 3)
+            A, L2, S_ = np.meshgrid(l1s, l2s, ss, indexing="ij")
+            off = np.stack([A, L2, np.zeros_like(A)], -1) + S_[..., None] * self.u
+            off = off.reshape(-1, 3)
             e = enc((off[:, None, :] + fr[None]).reshape(-1, 3))
-            shp = (len(oxs), len(dls), len(oys), len(fr))
+            shp = (len(l1s), len(l2s), len(ss), len(fr))
             hitD = np.isin(e, D).reshape(shp).any(3).any(2)
             hitG = np.isin(e, G).reshape(shp).any(3)
             j0 = np.argmax(hitG, 2)
             ok = hitD & hitG.any(2) & (j0 > 0)
             a, b = np.nonzero(ok)
-            oy = oys[j0[a, b] - 1]
-            o = np.stack([oxs[a], oy, oy - dls[b]], 1)
+            o = np.stack([l1s[a], l2s[b], np.zeros(len(a), np.int64)], 1) + ss[j0[a, b] - 1][:, None] * self.u
             c = o[:, None, :] + fr[None]
             inside = ((c >= self.margin) & (c < self.box - self.margin)).all(2).all(1)
             o = o[inside]
@@ -161,10 +181,14 @@ def main():
     ap.add_argument("--steps", type=int, default=240, help="CPU で動かし直す世代数")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--count", action="store_true")
+    ap.add_argument("--ship", default=None, help="escapes.py の結果の JSON。そのルールでいちばん多く出た宇宙船を撃つ（省くと satparts.GLIDERS）")
+    ap.add_argument("--ship-index", type=int, default=0)
     a = ap.parse_args()
     nx, ny, zb = map(int, a.box.split(","))
     lib = Library(a.lib, a.rule, a.minp, a.maxcells)
-    sh = Shots(lib, (nx, ny, zb), a.dist, a.gap)
+    ship = load_ship(a.ship, a.rule, a.ship_index) if a.ship else None
+    sh = Shots(lib, (nx, ny, zb), a.dist, a.gap, ship=ship)
+    print(f"宇宙船: 周期 {sh.p}、移動 {tuple(sh.d)}、{len(sh.g.cells)} セル", flush=True)
     print(f"{a.rule}: 触媒 {len(lib.objs)} 種類（周期 {[o['period'] for o in lib.objs]}）", flush=True)
     if a.count:
         tot = 0
@@ -254,7 +278,7 @@ def main():
         return [(c + bb).tolist() for c in lib.cells[i][v]]
 
     def glider_cells(info):
-        tau, o = int(info[3]), np.array(info[4:7])
+        tau, o = int(info[3]), np.array(info[4:7])  # noqa: E741
         return (sh.frames[tau] + o).tolist()
 
     def collect():
@@ -267,7 +291,7 @@ def main():
             out["ok"] += 1
             rec.update(r)
             moves = [tuple(o["move"]) for o in r["objects"]]
-            same = [m for m in moves if m == (0, 1, 1)]
+            same = [m for m in moves if m == tuple(sh.g.d)]
             if len(moves) >= 2:
                 out["split"] += 1; tag = "split"
             elif len(moves) == 1 and not same:

@@ -5,7 +5,7 @@
 グライダーをよく出すルールほど、自然にできる銃（周期的にグライダーを出す形）が見つかりやすいと考えられる。
 
 usage:
-  python escapes.py ESCAPES.jsonl [...] --out OUT.json [--steps 300] [--workers 3]
+  python escapes.py ESCAPES.jsonl [...] --out OUT.json [--steps 300] [--workers 3] [--limit 40]
 """
 import argparse
 import json
@@ -50,8 +50,16 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--steps", type=int, default=300)
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--limit", type=int, default=0, help="ルールごとに調べる種の数の上限")
     a = ap.parse_args()
-    recs = [json.loads(line) for path in a.esc for line in open(path, encoding="utf-8")]
+    recs, used = [], {}
+    for path in a.esc:
+        for line in open(path, encoding="utf-8"):
+            r = json.loads(line)
+            if a.limit and used.get(r["rule"], 0) >= a.limit:
+                continue
+            used[r["rule"]] = used.get(r["rule"], 0) + 1
+            recs.append(r)
     with ProcessPoolExecutor(max_workers=a.workers) as pool:
         res = list(pool.map(ships_of, recs, [a.steps] * len(recs), chunksize=4))
     table = {}

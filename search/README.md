@@ -12,6 +12,9 @@
 | `gungpu.py` | グライダー銃探索の GPU 部分。吸収壁つきの箱（NX×NY×32/64）で種を動かし、2 世代ごとに GPU 上で「決着したか」（消えた・周期的になった・壁にセルが届き続ける）を調べ、決着した種の場所にすぐ新しい種を入れる |
 | `gunverify.py` | 銃の候補を CPU で確かめる（大きな箱で動かし直し、周期的にセルを外へ出し続けるか。くり返したらすぐ止める版 `verify_fast` もある）。2次元・3次元どちらでも動く |
 | `gunsearch_gpu.py` | グライダー銃の探索本体。GPU で種を大量に動かし、候補の確認は CPU の複数プロセスで2段に分けて行う |
+| `objlib.py` | 探索で出てきた種（`oscillators.jsonl`）を落ち着かせ、静物・振動子を1つずつ取り出して部品の一覧（向きと位相によらない目印で重複を除く）を作る |
+| `collide_gpu.py` | 振動子どうしを、向き（48 通り）・位相・相対位置の総当たりで並べて GPU で動かし、銃になる組み合わせを探す（2次元のゴスパー銃と同じ考え方） |
+| `glidehit_gpu.py` | グライダーを静物・振動子に、向き・位相・位置の総当たりで当てて GPU で動かし、触媒が元に戻ってグライダーの向きが変わる反応（reflector）や増える反応（splitter）を探す |
 | `satparts.py` | 銃の部品を SAT で探す：eater（グライダーを食べて元に戻る静物）、reflector（グライダーの向きを変える静物）、emitter（周期的にグライダーを出す形＝銃そのもの） |
 | `satcore.py` | OR-Tools のソルバー本体を直接使う小さな入り口（pandas を読み込まない）。Windows のスマート アプリ コントロールが pandas の DLL を止める PC で使う |
 | `gpu3d.py` | GPU 計算の土台。NVIDIA のドライバ（nvcuda）と NVRTC を ctypes で直接呼ぶ。32³ の盤面を z 方向に uint32 へビット詰めし、世代計算と対称な種づくりを GPU で行う |
@@ -110,3 +113,17 @@ python satparts.py emitter OUT.jsonl --rule 4,5/5 --box 4,6,6 --p 11 12 --lat 0 
 - 制約の書き方は3通り（`--enc`）：`hier`（隣どうしで部分和を共有。既定）、`cnf`（節だけ）、`flat`（26 個をそのまま足す）
 - 見つけた解は端のない空間で動かし直して確かめる（`check` の欄）
 - OR-Tools が要る。`cp_model` が読み込めない PC では `satcore.py` を使う
+
+## 部品の一覧と、総当たりの衝突探索（objlib.py、collide_gpu.py、glidehit_gpu.py）
+
+```
+python objlib.py RUN/oscillators.jsonl --out results/collide/objlib.json                # 部品の一覧を作る
+python collide_gpu.py results/collide/objlib.json OUT --rule 4,5/5 --count          # 種の数を数えるだけ
+python collide_gpu.py results/collide/objlib.json OUT --rule 4,5/5 --workers 2       # 振動子どうし
+python glidehit_gpu.py results/collide/objlib.json OUT --rule 4,5/5 --workers 3      # グライダーを当てる
+```
+
+- 一覧（objlib）：種を GPU と同じ吸収壁の箱で落ち着くまで動かし、最後の状態を「すべての位相を合わせた足跡で距離 3 以内につながる塊」に分ける。塊ごとに端のない空間で動かし直し、同じ場所に戻る周期を確かめる（壁がないと形が保てないものは除く）。48 通りの向きと位相の中で最小の正規化した形を目印にして重複を除く
+- 振動子どうし（collide_gpu）：A を位相 0 で置き、B を向き・位相・位置の総当たりで置く。位置は「2つの足跡が重ならず、距離 2 以下」のものすべて（距離 3 以上だとどの位相でも互いに影響しない）。種は GPU の `place` カーネルが部品の一覧とずらしから組み立てる。決着の判定と銃の候補の確認は gunsearch_gpu.py と同じ。部品の周期の最小公倍数の約数でない周期になったもの（＝ぶつかって新しい振動子ができた）の例も残す
+- グライダーを当てる（glidehit_gpu）：触媒を箱の真ん中に置き、+y+z へ進むグライダーを、通り道が足跡から距離 2 以内を通る横の位置すべて・4 つの位相で、触媒から 3 以上離して置く。GPU で種ごとに「壁で消えたセルの合計」「最初に消えた年齢」「最後の盤面のハッシュ」を記録し（`gungpu.Batch.track`）、触媒が戻り、何かが外へ出て、最初に消えた年齢がグライダーだけのときと違うものを、CPU で端のない空間で動かし直して出ていった物体の数と向きを調べる
+- 確認したこと：GPU で組み立てた種が CPU と一致する（各ルール 600 個）。決着の分類と周期が CPU と一致する。壁で消えた数の合計・最初に消えた年齢・触媒が戻ったか・グライダーだけのときの最初に消える年齢が CPU と一致する（300 発）
