@@ -2,7 +2,9 @@
 
 使い方:
   python bench.py TASK [TASK ...] --case 名前=版[:追加の引数] [--case ...] [--repeat 2] [--out runs/bench.jsonl]
-    版: HEAD・コミット・ブランチ名（git archive でその版の search/ を取り出して動かす）か WORK（作業中のファイル）
+    版: HEAD・コミット・ブランチ名（git archive でその版の search/ を取り出して動かす）か WORK（作業中のファイル）、
+        または snap-名前（--snapshot 名前 でとっておいた作業中のファイル。コミットせずに変更の前後を比べるとき）
+  python bench.py --snapshot 名前   今の search/*.py を %TEMP%/gun/bench_src/snap-名前/search にとっておく
   例:
     python bench.py pairs455 pairs576 --case before=729ef5e --case after=WORK --repeat 2
     python bench.py pairs455 --case after=WORK --case after_nosym=WORK:--no-sym
@@ -12,7 +14,8 @@ TASK（中身を決めた仕事。どの版でも同じ入力・同じ設定で�
   pairs455 / pairs576  bench/lib_455.json・lib_576.json の部品のすべての組を collide_gpu.py で最後まで
                        （4,5/5 は 7 個 28 組、5,7/6 は 5 個 15 組）。かかった時間で比べる
   hit455               bench/lib_455.json の部品すべてにグライダーを当てる（glidehit_gpu.py）を最後まで
-  soup455 / soup576    ランダムな種を 30 秒（gunsearch_gpu.py、乱数の種は固定）。1 秒あたりの種の数で比べる
+  soup455 / soup576 / soup365 / soup685 / soup6785  ランダムな種を 30 秒（gunsearch_gpu.py、乱数の種は固定）。1 秒あたりの種の数で比べる
+                       （種の作り方を変えたときは、1 秒あたりの「外へ出た種」と「銃の候補」の数も見る）
 
 測るもの（1 回ごとに --out の JSONL に 1 行足す）:
   wall_s（起動から終わりまでの秒）、prog_s（プログラムが数えた探索の秒）、work（種の数）、
@@ -52,6 +55,12 @@ TASKS = {
                    args=["{bench}/lib_455.json", "{out}", "--rule", "4,5/5"] + COMMON_GPU),
     "soup455": dict(kind="soup", prog="gunsearch_gpu.py",
                     args=["{out}", "--rules", "4,5/5", "--slice", "30", "--hours", "0.0095", "--seed", "777", "--track"] + COMMON_GPU),
+    "soup365": dict(kind="soup", prog="gunsearch_gpu.py",
+                    args=["{out}", "--rules", "3,6/5", "--slice", "30", "--hours", "0.0095", "--seed", "777", "--track"] + COMMON_GPU),
+    "soup685": dict(kind="soup", prog="gunsearch_gpu.py",
+                    args=["{out}", "--rules", "6,8/5", "--slice", "30", "--hours", "0.0095", "--seed", "777", "--track"] + COMMON_GPU),
+    "soup6785": dict(kind="soup", prog="gunsearch_gpu.py",
+                     args=["{out}", "--rules", "6,7,8/5", "--slice", "30", "--hours", "0.0095", "--seed", "777", "--track"] + COMMON_GPU),
     "soup576": dict(kind="soup", prog="gunsearch_gpu.py",
                     args=["{out}", "--rules", "5,7/6", "--slice", "30", "--hours", "0.0095", "--seed", "777", "--track"] + COMMON_GPU),
 }
@@ -67,6 +76,15 @@ def source(ref):
         diff = subprocess.check_output(["git", "-C", REPO, "diff", "HEAD", "--", "search"])
         tag = git("rev-parse", "--short=12", "HEAD") + ("+" + hashlib.sha1(diff).hexdigest()[:8] if diff else "")
         return HERE, tag
+    if ref.startswith("snap-"):
+        d = os.path.join(TMP, "bench_src", ref, "search")
+        if not os.path.isdir(d):
+            raise SystemExit(f"{d} がない（python bench.py --snapshot {ref[5:]} で作る）")
+        h = hashlib.sha1()
+        for f in sorted(os.listdir(d)):
+            if f.endswith(".py"):
+                h.update(f.encode()); h.update(open(os.path.join(d, f), "rb").read())
+        return d, ref + "+" + h.hexdigest()[:8]
     commit = git("rev-parse", ref)
     d = os.path.join(TMP, "bench_src", commit[:12])
     if not os.path.exists(os.path.join(d, "search")):
@@ -147,13 +165,26 @@ def run_one(task, case, ref, extra, rep, args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("tasks", nargs="+", choices=sorted(TASKS))
-    ap.add_argument("--case", action="append", required=True, help="名前=版[:追加の引数]")
+    ap.add_argument("tasks", nargs="*", choices=sorted(TASKS))
+    ap.add_argument("--case", action="append", default=[], help="名前=版[:追加の引数]")
+    ap.add_argument("--snapshot", help="今の search/*.py を snap-名前 としてとっておいて終わる")
     ap.add_argument("--repeat", type=int, default=2)
     ap.add_argument("--out", default=os.path.join(HERE, "runs", "bench.jsonl"))
     ap.add_argument("--note", default="")
     ap.add_argument("--quiet-timeout", type=float, default=180)
     a = ap.parse_args()
+    if a.snapshot:
+        d = os.path.join(TMP, "bench_src", "snap-" + a.snapshot, "search")
+        if os.path.exists(d):
+            raise SystemExit(f"{d} はもうある（別の名前にする）")
+        os.makedirs(d)
+        for f in sorted(os.listdir(HERE)):
+            if f.endswith(".py"):
+                shutil.copy2(os.path.join(HERE, f), d)
+        print(f"{d} にとっておいた（{len([f for f in os.listdir(d) if f.endswith('.py')])} ファイル）。--case 名前=snap-{a.snapshot} で使う")
+        return
+    if not a.tasks or not a.case:
+        ap.error("TASK と --case が要る")
     cases = []
     for c in a.case:
         name, _, rest = c.partition("=")
@@ -181,6 +212,10 @@ def main():
             score = rate if kind == "soup" else 1.0 / wall
             base = base or score
             print(f"  {task:9s} {name:12s} 起動から {wall:7.1f} 秒、探索 {prog:7.1f} 秒、種 {work:,.0f}、毎秒 {rate:,.0f} → {score / base:.2f} 倍")
+            if kind == "soup":                 # 種の作り方（対称など）を変えたときは、こちらで比べる
+                esc = statistics.median((r["found"].get("escaped") or 0) / max(r["prog_s"], 1e-9) for r in rs)
+                cnd = statistics.median((r["found"].get("cand") or 0) / max(r["prog_s"], 1e-9) for r in rs)
+                print(f"  {'':9s} {'':12s} 外へ出た種 毎秒 {esc:,.1f}、銃の候補 毎秒 {cnd:,.2f}")
         fs = {name: json.dumps([r["found"] for r in recs if r["task"] == task and r["case"] == name][0].get("periods"))
               for name, _, _ in cases}
         if len(set(fs.values())) > 1:

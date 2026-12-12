@@ -239,6 +239,10 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="試しに走らせるときの種の数の上限")
     ap.add_argument("--only-new", default=None, help="前の一覧（JSON）。どちらかの部品がそれになかった組だけを調べる")
     ap.add_argument("--shuffle", type=int, default=None, help="組を調べる順番をこの乱数の種で混ぜる（--limit と使う）")
+    ap.add_argument("--keep-long", type=int, default=500, help="決着しなかった種（long）を CPU で確かめる数の上限")
+    ap.add_argument("--drain-max", type=float, default=300, help="種を流し終えたあと、CPU の確認を待つ秒数の上限")
+    ap.add_argument("--lcm-tmax", type=int, default=1024,
+                    help="部品の周期の最小公倍数が --pmax より大きい組の種は、この世代で打ち切る（0 で打ち切らない）")
     a = ap.parse_args()
     assert a.pmax + a.win < a.H
     nx, ny, zb = map(int, a.box.split(","))
@@ -357,6 +361,7 @@ def main():
     for b in batches:
         give(b, np.arange(a.batch)); b.run_chunk()
     cnt = np.zeros(5, np.int64); per = np.zeros(a.pmax + 1, np.int64); newp = np.zeros(a.pmax + 1, np.int64)
+    per_obj = np.array([o["period"] for o in lib.objs], np.int64)
     age_sum = 0
     t0 = time.time(); last = t0
     while any(b.active.any() for b in batches):
@@ -367,6 +372,17 @@ def main():
             st, info, meta = b.wait()
             done = np.nonzero((st != 0) & b.active)[0]
             idle = np.nonzero((st != 0) & ~b.active)[0]
+            cut = np.zeros(0, np.int64)
+            if a.lcm_tmax:
+                # 部品の周期の最小公倍数が pmax より大きい組は、ぶつからずに並んでいるだけだと GPU では決着が見えず、
+                # tmax 世代まで回り続ける（周 1 の 5,7/6 では GPU の仕事の 6 割）。--lcm-tmax 世代で打ち切って次の種を入れる
+                old_run = np.nonzero(b.active & (st == 0) & (b.gen - b.birth >= a.lcm_tmax))[0]
+                if len(old_run):
+                    L = np.lcm(per_obj[b.info[old_run, 0]], per_obj[b.info[old_run, 1]])
+                    cut = old_run[L > a.pmax]
+                    if len(cut):
+                        cnt[4] += len(cut); stat["long_lcm"] = stat.get("long_lcm", 0) + len(cut)
+                        age_sum += int((b.gen - b.birth[cut]).sum())
             if len(done):
                 sd = st[done]
                 cnt += np.bincount(sd, minlength=5)
@@ -374,6 +390,17 @@ def main():
                 stl = done[sd == gungpu.ST_SETTLED]
                 per += np.bincount(info[stl], minlength=a.pmax + 1)[: a.pmax + 1]
                 for i in done[(sd == gungpu.ST_CAND) | (sd == gungpu.ST_LONG)]:
+                    if st[i] == gungpu.ST_LONG:
+                        # 部品の周期の最小公倍数が pmax より大きい組は、ぶつからなくても GPU では決着が見えない（long になる）。
+                        # これを全部 CPU に回すと、本体が候補の書き出しに追われて GPU が止まる（周 1 の 5,7/6 で 42 万個）
+                        pa = lib.objs[b.info[i][0]]["period"]; pb = lib.objs[b.info[i][1]]["period"]
+                        if pa * pb // math.gcd(pa, pb) > a.pmax:
+                            stat["long_lcm"] = stat.get("long_lcm", 0) + 1
+                            continue
+                        if stat.get("long_kept", 0) >= a.keep_long:
+                            stat["long_skipped"] = stat.get("long_skipped", 0) + 1
+                            continue
+                        stat["long_kept"] = stat.get("long_kept", 0) + 1
                     cells = np.argwhere(b.initial(i)).tolist()
                     key = hashlib.sha1(json.dumps(sorted(cells)).encode()).hexdigest()
                     if key in seen:
@@ -398,7 +425,7 @@ def main():
                         osc_kept[p] = osc_kept.get(p, 0) + 1
                         write("oscillators.jsonl", {"rule": a.rule, "period": p, "parts": [pa, pb], "pair": b.info[i].tolist(),
                                                     "age": int(b.gen - b.birth[i]), "cells": np.argwhere(b.initial(i)).tolist()})
-            free = np.concatenate([done, idle])
+            free = np.concatenate([done, idle, cut])
             if len(free):
                 give(b, free)
             b.run_chunk()
@@ -411,8 +438,16 @@ def main():
                 f"確認 {stat['shape_done']}/{stat['cand']} 別の形 {stat['unique']} 大きな箱 {stat['verified']} (銃 {stat['guns']}) "
                 f"待ち {len(pending1)}+{len(pending)} 捨てた {stat['dropped']}")
             last = time.time()
-    while pending1 or pending:
+    t_drain = time.time()
+    while (pending1 or pending) and time.time() - t_drain < a.drain_max:
         collect(); time.sleep(1)
+    left = pending1 + pending
+    if left:
+        # 全部を待つと GPU が長く止まる（周 1 の 5,7/6 で 4096+256 個、2 時間以上）。残りは書き出して終える
+        for rec, fut in left:
+            fut.cancel(); write("unverified.jsonl", rec)
+        stat["unverified"] = len(left)
+        say(f"確認しきれなかった候補 {len(left)} 個を unverified.jsonl に書いた（--drain-max {a.drain_max:.0f} 秒）")
     el = time.time() - t0; n = int(cnt.sum())
     summ = {"rule": a.rule, "objects": len(lib.objs), "dist": a.dist, "seeds": n, "seconds": round(el),
             "empty": int(cnt[1]), "settled": int(cnt[2]), "cand": int(cnt[3]), "long": int(cnt[4]),
@@ -420,6 +455,14 @@ def main():
             "new_periods": {str(int(p)): int(newp[p]) for p in np.nonzero(newp)[0]}, "stat": stat}
     json.dump(summ, open(os.path.join(a.out, "summary.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     say("end " + json.dumps(summ, ensure_ascii=False)[:2000])
+    if left:
+        # 走っている確認を待たずに終える。終わらせたワーカーへの送り出しが、終了するときに「handle is closed」を
+        # 標準エラーに出す（害はない）ので、ここから先の標準エラーは捨てる。結果はすべて書き終えている
+        sys.stderr.flush()
+        sys.stderr = open(os.devnull, "w")
+        for proc in list(getattr(pool, "_processes", {}).values()):
+            proc.terminate()
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 if __name__ == "__main__":

@@ -89,9 +89,11 @@ class Shots:
     def shots(self, i, v):
         """部品 i・向き v に当てる宇宙船: τ (n,)、off (n, 3)、T0 (n,)。
         置き方 off = (l1, l2, 0) + s·u。横 (l1, l2) ごとに、通り道が足跡から距離 dist 以内を通るなら、
-        足跡から gap 以上離れている最後の s から撃つ"""
+        足跡から gap 以上離れている最後の s から撃つ。
+        「off + c が D に入るセル c がある」を「off が D − c（差の集合）に入る」に言い換えて、置き方ごとに
+        宇宙船のセルを足さずに調べる（180 セルの宇宙船で 1 秒に 1,100 個しか作れず、GPU が待っていた）"""
         F = self.lib.foot[i][v] + self.base(i, v)
-        D = enc(dilate(F, self.dist)); G = enc(dilate(F, self.gap - 1))
+        Dc = dilate(F, self.dist); Gc = dilate(F, self.gap - 1)
         lo, hi = F.min(0), F.max(0)
         fx0, fx1 = self.fmin[:, 0].min(), self.fmax[:, 0].max()
         l1s = np.arange(lo[0] - self.dist - fx1, hi[0] + self.dist - fx0 + 1)
@@ -99,15 +101,13 @@ class Shots:
         w = 2 * self.dist + 1
         l2s = np.arange(qF.min() - qf.max() - w, qF.max() - qf.min() + w + 1)
         ss = np.arange(lo[2] - 2 * (self.gap + int(np.ptp(allf[:, 2]))) - 8 - (int(np.ptp(qF)) + w if self.u[1] else 0), hi[2] + 3)
+        A, L2, S_ = np.meshgrid(l1s, l2s, ss, indexing="ij")
+        eo = enc((np.stack([A, L2, np.zeros_like(A)], -1) + S_[..., None] * self.u).reshape(-1, 3))
+        shp = (len(l1s), len(l2s), len(ss))
         taus, offs = [], []
         for tau, fr in enumerate(self.frames):
-            A, L2, S_ = np.meshgrid(l1s, l2s, ss, indexing="ij")
-            off = np.stack([A, L2, np.zeros_like(A)], -1) + S_[..., None] * self.u
-            off = off.reshape(-1, 3)
-            e = enc((off[:, None, :] + fr[None]).reshape(-1, 3))
-            shp = (len(l1s), len(l2s), len(ss), len(fr))
-            hitD = np.isin(e, D).reshape(shp).any(3).any(2)
-            hitG = np.isin(e, G).reshape(shp).any(3)
+            hitD = np.isin(eo, enc((Dc[:, None, :] - fr[None]).reshape(-1, 3))).reshape(shp).any(2)
+            hitG = np.isin(eo, enc((Gc[:, None, :] - fr[None]).reshape(-1, 3))).reshape(shp)
             j0 = np.argmax(hitG, 2)
             ok = hitD & hitG.any(2) & (j0 > 0)
             a, b = np.nonzero(ok)
@@ -177,6 +177,7 @@ def main():
     ap.add_argument("--win", type=int, default=4)
     ap.add_argument("--tmax", type=int, default=4096)
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--drain-max", type=float, default=300, help="種を流し終えたあと、CPU の確認を待つ秒数の上限")
     ap.add_argument("--pad", type=int, default=24)
     ap.add_argument("--steps", type=int, default=240, help="CPU で動かし直す世代数")
     ap.add_argument("--limit", type=int, default=0)
@@ -387,11 +388,27 @@ def main():
             el = time.time() - t0
             say(f"{n_done:,} 種 ({n_done / el:.0f}/s, 渡した {given:,}) {cnt} 確認 {out} 待ち {len(pend_turn)}+{len(pend1)}+{len(pend2)}")
             last = time.time()
-    while pend_turn or pend1 or pend2:
+    t_drain = time.time()
+    while (pend_turn or pend1 or pend2) and time.time() - t_drain < a.drain_max:
         collect(); time.sleep(1)
+    left = [("turn", x) for x in pend_turn] + [("shape", x) for x in pend1] + [("verify", x) for x in pend2]
+    if left:
+        # 全部を待つと GPU が長く止まる。残りは書き出して終える
+        for q, (rec, fut) in left:
+            fut.cancel(); write("unverified.jsonl", dict(rec, queue=q))
+        out["unverified"] = len(left)
+        say(f"確認しきれなかった候補 {len(left)} 個を unverified.jsonl に書いた（--drain-max {a.drain_max:.0f} 秒）")
     summ = {"rule": a.rule, "catalysts": len(lib.objs), "seeds": n_done, "seconds": round(time.time() - t0), "count": cnt, "out": out}
     json.dump(summ, open(os.path.join(a.out, "summary.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     say("end " + json.dumps(summ, ensure_ascii=False))
+    if left:
+        # 走っている確認を待たずに終える。終わらせたワーカーへの送り出しが、終了するときに「handle is closed」を
+        # 標準エラーに出す（害はない）ので、ここから先の標準エラーは捨てる。結果はすべて書き終えている
+        sys.stderr.flush()
+        sys.stderr = open(os.devnull, "w")
+        for proc in list(getattr(pool, "_processes", {}).values()):
+            proc.terminate()
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 if __name__ == "__main__":

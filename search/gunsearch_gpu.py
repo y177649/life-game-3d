@@ -31,6 +31,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 import time
 import zlib
 from concurrent.futures import ProcessPoolExecutor
@@ -96,14 +97,19 @@ def main():
     ap.add_argument("--dmax", type=float, default=0.5, help="種の密度の最大")
     ap.add_argument("--track", action="store_true", help="壁まで何かが出ていった種（グライダーなどを出した種）を数える")
     ap.add_argument("--keep-esc", type=int, default=200, help="--track のとき、ルールごとに残す例の数")
+    ap.add_argument("--drain-max", type=float, default=600, help="GPU の仕事が終わったあと、確認待ちを待つ秒数の上限（そのあいだ GPU は空く）")
     a = ap.parse_args()
     assert a.pmax + a.win < a.H
-    # "4,5/5:3" のように書くと、そのルールの持ち時間を slice の 3 倍にする
+    # "4,5/5:3" のように書くと、そのルールの持ち時間を slice の 3 倍にする。
+    # "3,6/5:8:23" のように 3 つ目に対称の番号を並べると、その対称の種だけを使う（gungpu の seed の sym。
+    # 0 なし、1 x鏡映、2 x,y鏡映、3 x,y,z鏡映、4 z軸180度回転、5 y=z対角、6 x鏡映+対角。RESEARCH_LOG 29 節）
     weight = {}
+    syms = {}
     rules = []
-    for r in a.rules:
-        r, _, w = r.partition(":")
-        rules.append(r); weight[r] = float(w) if w else 1.0
+    for spec in a.rules:
+        r, _, rest = spec.partition(":")
+        w, _, sy = rest.partition(":")
+        rules.append(r); weight[r] = float(w) if w else 1.0; syms[r] = sy or "0123456"
     a.rules = rules
 
     import gungpu
@@ -116,7 +122,7 @@ def main():
 
     def kernels(rule):
         if rule not in kern:
-            kern[rule] = gungpu.Kernels(rule, nx, ny, zb, a.smin, a.smax, a.dmin, a.dmax)
+            kern[rule] = gungpu.Kernels(rule, nx, ny, zb, a.smin, a.smax, a.dmin, a.dmax, syms=syms[rule])
         return kern[rule]
 
     batches = [gungpu.Batch(kernels(a.rules[0]), a.batch, a.H, a.chunk, a.pmax, a.win, a.tmax) for _ in range(2)]
@@ -188,7 +194,8 @@ def main():
             write("guns.jsonl", rec)
 
     say(f"start box={nx}x{ny}x{zb} soup={a.smin}..{a.smax} dens={a.dmin}..{a.dmax} batch=2x{a.batch} chunk={a.chunk} pmax={a.pmax} win={a.win} tmax={a.tmax} "
-        f"verify box={vshape} runseed={runseed} rules={a.rules}")
+        f"verify box={vshape} runseed={runseed} rules={a.rules}"
+        + (f" syms={ {r: v for r, v in syms.items() if v != '0123456'} }" if any(v != "0123456" for v in syms.values()) else ""))
     slice_no = 0
     cycle = 0
     while time.time() < t_end and not (a.cycles and cycle >= a.cycles):
@@ -259,6 +266,8 @@ def main():
                                                             "age": int(b.gen - b.birth[i]), "sym_size": meta[i].tolist(),
                                                             "cells": np.argwhere(b.initial(i)).tolist()})
                     if not stop:
+                        if next_id + len(done) > 0xFFFFFFFF:   # 番号は 32 ビット。使い切ったら salt を変える（同じ種をくり返さない）
+                            salt = zlib.crc32(f"{rule}|{runseed}|{slice_no}".encode()); slice_no += 1; next_id = 0
                         b.refill(done, np.arange(next_id, next_id + len(done), dtype=np.uint32), salt)
                         next_id += len(done)
                         b.run_chunk()
@@ -274,6 +283,8 @@ def main():
             el = time.time() - t0; n = int(cnt.sum())
             s = summary.setdefault(rule, {"soups": 0, "seconds": 0, "empty": 0, "settled": 0, "cand": 0, "long": 0, "periods": {}})
             s["soups"] += n; s["seconds"] += round(el)
+            if syms[rule] != "0123456":
+                s["syms"] = syms[rule]
             if a.track:
                 s["escaped"] = s.get("escaped", 0) + nesc
             for j, name in ((1, "empty"), (2, "settled"), (3, "cand"), (4, "long")):
@@ -283,10 +294,28 @@ def main():
             json.dump(summary, open(summary_path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
             say(f"done {rule}: {n} soups in {el:.0f}s ({n / max(el, 1e-9):.0f}/s), 平均 {age_sum / max(1, n):.1f} 世代, "
                 f"cand {cnt[3]} long {cnt[4]} (新しいもの {ncand})" + (f", 外へ出た {nesc}" if a.track else "") + f"; total {s['soups']}")
-    while pending1 or pending:
+    # GPU の仕事が終わったあと、確認待ちを待つのは drain_max 秒まで（そのあいだ GPU は空くので）。
+    # 残りは unverified.jsonl に書いておく（あとで gunverify.py などで確かめられる）
+    t_drain = time.time()
+    while (pending1 or pending) and time.time() - t_drain < a.drain_max:
         collect()
         time.sleep(1)
+    left = pending1 + pending
+    if left:
+        for rec, fut in left:
+            fut.cancel()
+            write("unverified.jsonl", rec)
+        stat["unverified"] = len(left)
+        say(f"確認しきれなかった候補 {len(left)} 個を unverified.jsonl に書いた（--drain-max {a.drain_max:.0f} 秒）")
     say("end " + json.dumps({r: v["soups"] for r, v in summary.items()}) + " " + json.dumps(stat, ensure_ascii=False))
+    if left:
+        # 走っている確認を待たずに終える。終わらせたワーカーへの送り出しが、終了するときに「handle is closed」を
+        # 標準エラーに出す（害はない）ので、ここから先の標準エラーは捨てる。結果はすべて書き終えている
+        sys.stderr.flush()
+        sys.stderr = open(os.devnull, "w")
+        for proc in list(getattr(pool, "_processes", {}).values()):
+            proc.terminate()
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 if __name__ == "__main__":

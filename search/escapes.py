@@ -35,13 +35,25 @@ def ships_of(rec, steps=300, far=6):
         m = P.motion(grp, S, B, pmax=64)
         if not m:
             continue
-        p, d = m
-        ph = [frozenset(grp)]
-        for _ in range(p - 1):
-            ph.append(frozenset(P.life(ph[-1], S, B)))
-        out.append({"period": p, "move": sorted(abs(v) for v in d), "cells": len(grp), "key": canon(ph),
-                    "example": sorted(grp)})
+        for grp, (p, d) in split_fleet(grp, m, S, B):
+            ph = [frozenset(grp)]
+            for _ in range(p - 1):
+                ph.append(frozenset(P.life(ph[-1], S, B)))
+            out.append({"period": p, "move": sorted(abs(v) for v in d), "cells": len(grp), "key": canon(ph),
+                        "example": sorted(grp)})
     return rec["rule"], out
+
+
+def split_fleet(grp, m, S, B):
+    """並んで進む宇宙船の群れ（それぞれが単独でも同じ速さで進む）を、1 つずつの宇宙船に分ける。
+    塊を距離 1 でつながる部分に分け、どの部分も単独で同じ速さ（移動/周期）で進むなら群れとみなす"""
+    subs = P.clusters(grp, 1)
+    if len(subs) > 1:
+        v = tuple(x / m[0] for x in m[1])
+        ms = [P.motion(set(g), S, B, pmax=64) for g in subs]
+        if all(x and tuple(y / x[0] for y in x[1]) == v for x in ms):
+            return [(set(g), x) for g, x in zip(subs, ms)]
+    return [(grp, m)]
 
 
 def main():

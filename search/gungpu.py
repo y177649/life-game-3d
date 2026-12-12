@@ -152,9 +152,18 @@ extern "C" __global__ void check(const unsigned* __restrict__ hist, const unsign
     status[s] = st; info[s] = inf;
 }
 
-__device__ __forceinline__ int cellR(unsigned key, float dens, int sx, int sy, int sz, int i, int j, int k) {
+// (salt, 番号) の 64 ビットの 1 対 1 の混ぜ（splitmix64 の仕上げ）。上半分をセルの 2 つ目の鍵にする。
+// 以前は 32 ビットの鍵 hsh(番号 * 定数 + salt) だけで種を決めていたので、1 つのルールで作れる種が 2^32 通りしかなく、
+// 周を重ねると同じ種をくり返していた（周 4 の 3,6/5 の種の 58.8% が周 1・2 と同じ。RESEARCH_LOG 28 節）
+__device__ __forceinline__ unsigned long long mix64(unsigned long long z) {
+    z += 0x9e3779b97f4a7c15ULL;
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+    return z ^ (z >> 31);
+}
+__device__ __forceinline__ int cellR(unsigned key, unsigned key2, float dens, int sx, int sy, int sz, int i, int j, int k) {
     if (i < 0 || j < 0 || k < 0 || i >= sx || j >= sy || k >= sz) return 0;
-    unsigned h = hsh(key ^ hsh((unsigned)(i * 400 + j * 20 + k) + 0x9e3779b9U));
+    unsigned h = hsh(key ^ hsh((unsigned)(i * 400 + j * 20 + k) + 0x9e3779b9U + key2));
     return (float)(h >> 8) * (1.0f / 16777216.0f) < dens;
 }
 // 指定した場所（slots）に、番号 ids の対称な種を入れる。
@@ -167,12 +176,12 @@ extern "C" __global__ void seed(W* __restrict__ w, W* __restrict__ init, unsigne
     if (t >= nlist * NXY) return;
     int j = t / NXY, r = t - j * NXY, X = r / NY, Y = r - X * NY;
     int b = slots[j];
-    unsigned key = hsh(ids[j] * 0x9e3779b9U + salt);
+    unsigned key = hsh(ids[j] * 0x9e3779b9U + salt);     // 密度・大きさ・対称を決める（以前と同じ）
     unsigned p1 = hsh(key + 11), p2 = hsh(key + 22);
     float dens = DMIN + (DMAX - DMIN) * (float)(p1 >> 8) * (1.0f / 16777216.0f);
     int span = SMAX - SMIN + 1;
     int sx = SMIN + (int)(p2 % span), sy = SMIN + (int)((p2 / span) % span), sz = SMIN + (int)((p2 / (span * span)) % span);
-    int sym = (int)((p2 / (span * span * span)) % 7U);
+    int sym = SYMLIST[(p2 / (span * span * span)) % (unsigned)NSYM];   // 使う対称だけから選ぶ（既定は 7 種類すべて）
     if (r == 0) { meta[4 * b] = sym; meta[4 * b + 1] = sx; meta[4 * b + 2] = sy; meta[4 * b + 3] = sz; bg[b] = g; ktot[b] = 0; kfirst[b] = -1; }
     int mx = (sym == 1 || sym == 2 || sym == 3 || sym == 4 || sym == 6), my = (sym == 2 || sym == 3), mz = (sym == 3);
     int cx = mx ? 2 * sx : sx, cy = my ? 2 * sy : sy, cz = mz ? 2 * sz : sz;
@@ -181,14 +190,17 @@ extern "C" __global__ void seed(W* __restrict__ w, W* __restrict__ init, unsigne
     int x = X - ox, y = Y - oy;
     W word = 0;
     if (x >= 0 && x < cx && y >= 0 && y < cy) {
+        // セルを決める 2 つ目の鍵（種がある列だけで計算する。64 ビットの掛け算は重いので）。key が同じ (salt, 番号) の組でも、
+        // key2 は 64 ビットの 1 対 1 の混ぜの上半分なので、まず必ず違う（2^-32）。これで種は (salt, 番号) ごとに違う
+        unsigned key2 = (unsigned)(mix64(((unsigned long long)salt << 32) | (unsigned long long)ids[j]) >> 32);
         for (int z = 0; z < cz; z++) {
             int i = x, jj = y, k = z, v;
             if (mx) i = (x < sx) ? sx - 1 - x : x - sx;
             if (my) jj = (y < sy) ? sy - 1 - y : y - sy;
             if (mz) k = (z < sz) ? sz - 1 - z : z - sz;
             if (sym == 4 && x < sx) jj = sy - 1 - y;          // x<0 側は y も反転（z 軸まわり180度）
-            v = cellR(key, dens, sx, sy, sz, i, jj, k);
-            if (sym == 5 || sym == 6) v |= cellR(key, dens, sx, sy, sz, i, k, jj);
+            v = cellR(key, key2, dens, sx, sy, sz, i, jj, k);
+            if (sym == 5 || sym == 6) v |= cellR(key, key2, dens, sx, sy, sz, i, k, jj);
             if (v) word |= (W)1 << (z + oz);
         }
     }
@@ -263,8 +275,12 @@ def rule_masks(rule):
 class Kernels:
     """ルールと盤面の大きさを埋め込んでコンパイルしたカーネル"""
 
-    def __init__(self, rule, nx=32, ny=32, zb=32, smin=4, smax=8, dmin=0.2, dmax=0.5):
+    def __init__(self, rule, nx=32, ny=32, zb=32, smin=4, smax=8, dmin=0.2, dmax=0.5, syms="0123456"):
+        """syms: ランダムな種に使う対称の番号を並べた文字列（seed カーネルの sym。同じ番号を重ねると重みになる）。
+        既定の "0123456" は 7 種類を同じ割合で使う（以前と同じ種になる）"""
         assert zb in (32, 64) and (nx * ny) % 32 == 0
+        assert syms and all(ch in "0123456" for ch in syms), syms
+        self.syms = syms
         ctx = context()
         self.rule, self.nx, self.ny, self.zb = rule, nx, ny, zb
         self.dtype = np.uint64 if zb == 64 else np.uint32
@@ -273,7 +289,8 @@ class Kernels:
         assert bm & 1 == 0, "0 個で生まれるルールは扱わない（空の場所の計算を省いているため）"
         src = (f"#define WORD {'unsigned long long' if zb == 64 else 'unsigned'}\n#define NX {nx}\n#define NY {ny}\n#define ZB {zb}\n"
                f"#define BMASK {bm}u\n#define SMASK {sm}u\n"
-               f"#define SMIN {smin}\n#define SMAX {smax}\n#define DMIN {dmin}f\n#define DMAX {dmax}f\n" + KERNEL)
+               f"#define SMIN {smin}\n#define SMAX {smax}\n#define DMIN {dmin}f\n#define DMAX {dmax}f\n"
+               f"#define NSYM {len(syms)}\n__constant__ int SYMLIST[NSYM] = {{{','.join(syms)}}};\n" + KERNEL)
         major, minor = C.c_int(), C.c_int(); dev = C.c_int(); cu.cuDeviceGet(C.byref(dev), 0)
         cu.cuDeviceGetAttribute(C.byref(major), 75, dev); cu.cuDeviceGetAttribute(C.byref(minor), 76, dev)
         prog = C.c_void_p()
@@ -363,6 +380,8 @@ class Batch:
         n = len(slots)
         if n == 0:
             return
+        # hslots などはページ固定のメモリで、送り出しは非同期。前の送り出しが済む前に書き換えないよう、先に待つ
+        _chk(cu.cuStreamSynchronize(self.stream), "sync")
         self.hslots[:n] = slots; self.hids[:n] = ids
         st = self.stream
         _chk(gpu3d.cu.cuMemcpyHtoDAsync_v2(self.dslots.value, self.hslots.ctypes.data, n * 4, st), "HtoD slots")
@@ -394,6 +413,9 @@ class Batch:
         n = len(slots)
         if n == 0:
             return
+        # 1 回の区切りで 2 度呼ばれる（種が尽きかけて、本物の種と空を分けて入れる）と、1 度目の送り出しが済む前に
+        # hslots・hdesc を書き換えてしまい、種の入らない場所ができていた。先に待つ
+        _chk(cu.cuStreamSynchronize(self.stream), "sync")
         self.hslots[:n] = slots; self.hdesc[:n] = desc
         st = self.stream
         _chk(gpu3d.cu.cuMemcpyHtoDAsync_v2(self.dslots.value, self.hslots.ctypes.data, n * 4, st), "HtoD slots")

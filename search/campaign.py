@@ -33,14 +33,40 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import escapes      # noqa: E402
-import gunconfirm   # noqa: E402
+import gunsig       # noqa: E402
 import objlib       # noqa: E402
 import pausectl     # noqa: E402
 import satparts as P  # noqa: E402
 import ship_info    # noqa: E402
+from analyze import KNOWN as BAYS_KNOWN   # noqa: E402  Bays の論文にある宇宙船（ルールごとの周期と移動の距離）
 
 PY = sys.executable
 LOCK = threading.Lock()
+
+
+def split_rule(r):
+    """"3,6/5" → ({3, 6}, "5")"""
+    s, b = r.split("/")
+    return frozenset(int(x) for x in s.split(",") if x), b
+
+
+def bays_like(rule, sh):
+    """Bays の論文にある宇宙船（ルールごとの周期と移動の距離）と同じかもしれないか。
+    そのルールにあるか、Bays の一覧のルールでも同じ周期・同じ移動で動き、そこに周期・距離が同じものがあれば、そのルールを返す"""
+    dist = sum(v * v for v in sh["move"]) ** 0.5
+
+    def match(r):
+        return any(p == sh["period"] and (dd is None or abs(dd - dist) < 1e-6) for p, dd in BAYS_KNOWN.get(r, []))
+    if match(rule):
+        return rule
+    g = set(map(tuple, sh["example"]))
+    for r in BAYS_KNOWN:
+        if r != rule and match(r):
+            S, B = P.parse(r)
+            m = P.motion(g, S, B, pmax=64)
+            if m and m[0] == sh["period"] and sorted(map(abs, m[1])) == sorted(sh["move"]):
+                return r
+    return None
 
 
 class Campaign:
@@ -58,6 +84,11 @@ class Campaign:
             self.seed_catalog()
         if not os.path.exists(self.lib(0)):
             shutil.copy(os.path.join(HERE, "runs", "objlib_2026-12-12.json"), self.lib(0))
+        # 知っている銃（動く部分の目印 → 名前など）。同じ銃が余分な静物などを付けて何度も出るので、★ は知らない銃だけにする
+        self.gcat_path = os.path.join(self.root, "guns_catalog.json")
+        src = self.gcat_path if os.path.exists(self.gcat_path) else os.path.join(HERE, "runs", "known_guns.json")
+        self.gcat = json.load(open(src, encoding="utf-8")) if os.path.exists(src) else {}
+        self.gcat.pop("_説明", None)
 
     # ---- 記録 ----
     def say(self, msg):
@@ -109,6 +140,8 @@ class Campaign:
     # ---- 1. ランダムな種 ----
     def rules_for_cycle(self):
         cfg = json.load(open(self.a.config, encoding="utf-8"))
+        # 重みは数のほか "8:23"（重み 8、種の対称は 2 と 3 だけ）とも書ける。そのまま gunsearch_gpu.py の
+        # "ルール:重み:対称" になるので、動いている campaign を止めずに次の周から変えられる（RESEARCH_LOG 29 節）
         main = [f"{r}:{w}" for r, w in cfg["main"].items()]
         done = set(self.state["explored"]) | set(cfg["main"]) | set(cfg.get("surveyed", []))
         pool = []
@@ -118,6 +151,14 @@ class Campaign:
                     r = ",".join(map(str, S)) + f"/{b}"
                     if r not in done:
                         pool.append(r)
+        # 主なルール（銃や宇宙船が出ているルール）に近いものから調べる：
+        # 生存の数の集合の違い（対称差の大きさ）＋誕生が違えば 3
+        near = [split_rule(r) for r in list(cfg["main"]) + cfg.get("focus", [])]
+
+        def dist(r):
+            S, b = split_rule(r)
+            return min(len(S ^ S2) + (0 if b == b2 else 3) for S2, b2 in near)
+        pool.sort(key=lambda r: (dist(r), len(split_rule(r)[0]), r))
         ex = pool[:self.a.explore]
         w = self.a.explore_slice / self.a.soup_slice
         return main + [f"{r}:{w:.4f}" for r in ex], ex
@@ -130,7 +171,8 @@ class Campaign:
         self.state.setdefault("seeds", {})[str(k)] = seed
         cmd = [PY, os.path.join(HERE, "gunsearch_gpu.py"), out, "--rules"] + rules + [
             "--slice", str(self.a.soup_slice), "--cycles", "1", "--hours", "48", "--batch", "32768", "--chunk", "2",
-            "--win", "4", "--workers", "2", "--track", "--keep-esc", "200", "--keep-osc", "20", "--seed", str(seed)]
+            "--win", "4", "--workers", "2", "--track", "--keep-esc", "200", "--keep-osc", "20", "--seed", str(seed),
+            "--drain-max", str(self.a.drain_max)]
         self.run(cmd, os.path.join(self.root, f"c{k:04d}", "soup.out"))
         self.state["explored"] += ex
         return out
@@ -147,7 +189,10 @@ class Campaign:
     def post(self, k, soup_dir, extra_osc=()):
         try:
             summ = {"cycle": k}
-            summ["ships_new"] = self.ships(k, soup_dir)
+            sh = self.ships(k, soup_dir)
+            summ["ships_new"] = sh["new"] if isinstance(sh, dict) else sh
+            if isinstance(sh, dict):
+                summ["ships_by_rule"] = sh["by_rule"]
             summ["guns"] = self.guns(k, [os.path.join(soup_dir, "guns.jsonl")])
             summ["lib_base"] = self.state["lib_version"]
             summ["parts_new"] = self.parts(k, [os.path.join(soup_dir, "oscillators.jsonl")] + list(extra_osc))
@@ -178,16 +223,34 @@ class Campaign:
                 used[r["rule"]] = used.get(r["rule"], 0) + 1
                 recs.append(r)
         n_new = 0
+        stats = {}
         with ProcessPoolExecutor(max_workers=self.a.workers) as pool:
             for rule, ships in pool.map(escapes.ships_of, recs, [300] * len(recs), chunksize=4):
+                st = stats.setdefault(rule, {"examined": 0, "with_ship": 0, "types": {}})
+                st["examined"] += 1
+                st["with_ship"] += bool(ships)
                 for sh in ships:
                     key = hashlib.sha1(str(sh["key"]).encode()).hexdigest()[:16]
+                    t = st["types"].setdefault(key, {"period": sh["period"], "move": sh["move"], "cells": sh["cells"], "count": 0})
+                    t["count"] += 1
                     with LOCK:
                         cat = self.catalog.setdefault(rule, {})
                         if key in cat:
                             cat[key]["count"] += 1
                             continue
-                        cat[key] = {"period": sh["period"], "move": sh["move"], "cells": sh["cells"], "count": 1, "first": f"c{k}"}
+                        # 同じ形（同じ動き方）が、ほかのルールの一覧にあるか（Bays のグライダーなどは多くのルールで動く）
+                        other = [r2 for r2, c2 in self.catalog.items() if r2 != rule and key in c2]
+                        cat[key] = {"period": sh["period"], "move": sh["move"], "cells": sh["cells"], "count": 1,
+                                    "first": f"c{k}" + (f"（{other[0]} と同じ形）" if other else "")}
+                    if other:
+                        self.say(f"宇宙船（{other[0]} で知っている形が {rule} でも動く）: 周期 {sh['period']}、移動 {sh['move']}、{sh['cells']} セル")
+                        continue
+                    bays = bays_like(rule, sh)
+                    if bays:
+                        self.say(f"宇宙船（{bays} の Bays の宇宙船と周期・距離が同じ。おそらく既知）: ルール {rule}、周期 {sh['period']}、移動 {sh['move']}、{sh['cells']} セル")
+                        self.found({"kind": "ship_bays_like", "cycle": k, "rule": rule, "period": sh["period"], "move": sh["move"],
+                                    "cells": sh["cells"], "key": key, "pattern": sh["example"]})
+                        continue
                     n_new += 1
                     name = f"ship_{rule.replace('/', '_').replace(',', '')}_p{sh['period']}_{'-'.join(map(str, sh['move']))}_{sh['cells']}c_{key[:6]}.rle3"
                     open(os.path.join(self.root, "found", name), "w", encoding="utf-8").write(
@@ -195,7 +258,7 @@ class Campaign:
                     self.say(f"★ 宇宙船（一覧にない形）: ルール {rule}、周期 {sh['period']}、移動 {sh['move']}、{sh['cells']} セル → found/{name}")
                     self.found({"kind": "ship", "cycle": k, "rule": rule, "period": sh["period"], "move": sh["move"],
                                 "cells": sh["cells"], "key": key, "file": name, "pattern": sh["example"]})
-        return n_new
+        return {"new": n_new, "by_rule": stats}
 
     def guns(self, k, paths):
         recs, seen = [], set()
@@ -214,15 +277,32 @@ class Campaign:
         if not recs:
             return 0
         with ProcessPoolExecutor(max_workers=self.a.workers) as pool:
-            for rec, res in pool.map(gunconfirm._job, recs):
+            for rec, res in pool.map(gunsig.confirm_job, recs):
                 n += 1
                 name = f"gun_{rec['rule'].replace('/', '_').replace(',', '')}_p{rec['period']}_c{k}_{n}.rle3"
                 open(os.path.join(self.root, "found", name), "w", encoding="utf-8").write(
                     ship_info.rle3([tuple(c) for c in rec["cells"]], rec["rule"], size=96))
-                mark = "★ 銃の候補（端のない空間でも確かめた）" if res.get("ok") else "銃の候補（端のない空間では確かめられなかった）"
+                sig = (res.get("sig") or {}).get("sig")
+                with LOCK:
+                    # 目印はセルの形だけから作るので、同じ銃が別のルールでも動けば同じ目印になる。ルールをまたいで探す
+                    known = next((v[sig] for v in self.gcat.values() if sig and sig in v), None)
+                    if known:
+                        known["count"] = known.get("count", 1) + 1
+                    elif res.get("ok") and sig:
+                        self.gcat.setdefault(rec["rule"], {})[sig] = {"name": name, "period": rec["period"], "cycle": k,
+                                                                      "count": 1, "range": res.get("range")}
+                    if res.get("ok") and sig:
+                        json.dump(self.gcat, open(self.gcat_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                if not res.get("ok"):
+                    mark = "銃の候補（端のない空間では確かめられなかった）"
+                elif known:
+                    mark = f"銃の候補（知っている銃 {known['name']} と動く部分が同じ。余分な静物などが違うだけ。{known['count']} 回目）"
+                else:
+                    mark = "★ 銃の候補（端のない空間でも確かめた。知っている銃と動く部分が違う）"
                 self.say(f"{mark}: ルール {rec['rule']}、周期 {rec['period']}、{len(rec['cells'])} セル、{res} → found/{name}")
-                self.found({"kind": "gun", "confirmed": bool(res.get("ok")), "cycle": k, "rule": rec["rule"],
-                            "period": rec["period"], "check": res, "file": name, "pattern": rec["cells"]})
+                self.found({"kind": "gun", "confirmed": bool(res.get("ok")), "known": known["name"] if known else None,
+                            "cycle": k, "rule": rec["rule"], "period": rec["period"], "check": res, "file": name,
+                            "pattern": rec["cells"]})
         return n
 
     def parts(self, k, osc_paths):
@@ -294,20 +374,44 @@ class Campaign:
         ex = ThreadPoolExecutor(max_workers=1)
         fut = None; prev = None
         self.say(f"開始（周 {self.state['cycle'] + 1} から）。止めるには {os.path.join(self.root, 'STOP')} を作る")
-        first = True
+        first = self.state["cycle"] == 0
+        cpath = os.path.join(self.root, "cycles.jsonl")
+        summaries = {}
+        if os.path.exists(cpath):
+            for line in open(cpath, encoding="utf-8"):
+                c = json.loads(line); summaries[c["cycle"]] = c
+        k0 = self.state["cycle"]
+        sd0 = os.path.join(self.root, f"c{k0:04d}", "soup")
+        if k0 >= 1 and k0 not in summaries and os.path.isdir(sd0):
+            self.say(f"周 {k0} の後片付けが終わっていなかったので、やり直す")
+            fut = ex.submit(self.post, k0, sd0, a.init_osc if k0 == 1 else ())
+        # 総当たりがまだの周（後片付けのやり直しがあっても落とさない。以前は一番新しい周しかやらず、やり直しがあると何もしなかった）
+        backlog = sorted((c for c in summaries.values()
+                          if c.get("parts_new") and c["cycle"] not in self.state.get("pairs_done", [])), key=lambda c: c["cycle"])
+        if backlog:
+            self.say(f"周 {'、'.join(str(c['cycle']) for c in backlog)} で増えた部品の総当たりが終わっていなかったので、次の種のあとにやる")
         while not self.stop_requested():
             pausectl.wait(self.say)
             k = self.state["cycle"] + 1
             soup_dir = self.soup(k)
             if fut is not None:
-                prev = fut.result()
+                r = fut.result()
+                if r and all(c["cycle"] != r["cycle"] for c in backlog):
+                    backlog.append(r)
             self.state["cycle"] = k
             self.save_state()
             fut = ex.submit(self.post, k, soup_dir, a.init_osc if first else ())
             first = False
-            if prev and prev.get("parts_new"):
+            while backlog and not self.stop_requested():
+                prev = backlog.pop(0)
+                if not prev.get("parts_new") or prev["cycle"] in self.state.get("pairs_done", []):
+                    continue
                 pk = prev["cycle"]                        # 周 pk で増えた部品だけを総当たりする
                 self.pairs_and_shots(pk, self.lib(pk), self.lib(prev["lib_base"]), prev["parts_new"])
+                if not self.stop_requested():
+                    with LOCK:
+                        self.state.setdefault("pairs_done", []).append(pk)
+                    self.save_state()                     # 次の種の途中で止めても、やり直さないように
         if fut is not None:
             fut.result()
         self.save_state()
@@ -323,6 +427,7 @@ def main():
     ap.add_argument("--pair-limit", type=int, default=60_000_000, help="1 ルールの振動子どうしの種の数の上限")
     ap.add_argument("--ship-limit", type=int, default=60, help="1 周・1 ルールで宇宙船を調べる種の数")
     ap.add_argument("--shot-limit", type=int, default=20_000_000, help="1 ルールのグライダー当ての発数の上限")
+    ap.add_argument("--drain-max", type=float, default=300, help="種の段のあと、確認待ちを待つ秒数の上限（そのあいだ GPU が空く）")
     ap.add_argument("--init-osc", nargs="*", default=[], help="最初の周だけ部品の一覧に足す oscillators.jsonl")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--config", default=os.path.join(HERE, "campaign_rules.json"), help="ルールの設定（周ごとに読み直す）")

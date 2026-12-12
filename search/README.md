@@ -145,6 +145,7 @@ python campaign.py results/campaign --ship-limit 200 --workers 4 --pair-limit 40
 - 1 周：ランダムな種（主なルールを重みつき＋まだ調べていないルールを少しずつ）→（次の周の種と同時に CPU で）宇宙船の見分け・銃の候補の確認・部品の一覧の更新 →（その次の周で）新しい部品で振動子どうしとグライダー当て
 - 止め方：`results/campaign/STOP` を作る。知らせ：`campaign.log` の「★」の行、`discoveries.jsonl`、`found/*.rle3`。1 周の要約：`cycles.jsonl`
 - 宇宙船の「★」は「一覧（`ships/ships.json` と 22 ルールの下調べで出たもの）にない形」という意味で、既出かどうかは別に調べる
+- ルールの設定は `campaign_rules.json`（周ごとに読み直す）。main の重みは数のほか `"8:23"`（重み 8、種の対称は 2 と 3 だけ）とも書ける。対称の番号は gungpu の seed の sym（0 なし、1 x鏡映、2 x,y鏡映、3 x,y,z鏡映、4 z軸180度回転、5 y=z対角、6 x鏡映+対角）。`gunsearch_gpu.py --rules "3,6/5:8:23"` と同じ書き方（RESEARCH_LOG 29 節）
 
 ## 効率の比べ方（bench.py）
 
@@ -152,6 +153,6 @@ python campaign.py results/campaign --ship-limit 200 --workers 4 --pair-limit 40
 python bench.py pairs455 pairs576 --case before=729ef5e --case after=WORK --repeat 3
 ```
 
-- 仕事：`pairs455`・`pairs576`（振動子どうしを最後まで）、`hit455`（グライダー当てを最後まで）、`soup455`・`soup576`（ランダムな種を 30 秒、乱数の種は固定）
-- `--case 名前=コミット[:追加の引数]`。コミットは `git archive` で取り出して走らせる。`WORK` は今の作業ツリー。版を交互に走らせ、中央値で比べる。測る前にほかの探索を一時停止し、GPU が空くのを待つ
+- 仕事：`pairs455`・`pairs576`（振動子どうしを最後まで）、`hit455`（グライダー当てを最後まで）、`soup455`・`soup576`・`soup365`・`soup685`・`soup6785`（ランダムな種を 30 秒、乱数の種は固定。種の作り方を変えたときは、種の数ではなく 1 秒あたりの「外へ出た種」と「銃の候補」で比べる）
+- `--case 名前=コミット[:追加の引数]`。コミットは `git archive` で取り出して走らせる。`WORK` は今の作業ツリー。`--snapshot 名前` で今の `search/*.py` をとっておき、`--case before=snap-名前` で変更前の版として比べられる（コミットしていない変更の前後を比べるとき）。版を交互に走らせ、中央値で比べる。測る前にほかの探索を一時停止し、GPU が空くのを待つ
 - 見つかった周期の一覧が版で違えば警告する（速くなっても見つけるものが変わっていたら意味がない）
