@@ -84,6 +84,65 @@ def verify(cells, rule, shape, T=1200, pmax=256, window=256):
     return {"period": r[0], "kill_per_period": r[1], "final": c}
 
 
+def settle(c, tbl, tmax, pmax=512):
+    """状態がくり返すまで動かす（くり返したらすぐ止める）。
+    返り値: (周期, 1周期に壁で消えた数, 最後の状態, 世代) か、tmax までにくり返さなければ None"""
+    from collections import deque
+    seen, order, kills = {}, deque(), []
+    for t in range(1, tmax + 1):
+        c, k = step(c, tbl)
+        kills.append(k)
+        if not c.any():
+            return 1, 0, c, t
+        key = np.packbits(c).tobytes()
+        if key in seen:
+            p = t - seen[key]
+            return p, sum(kills[-p:]), c, t
+        seen[key] = t; order.append(key)
+        if len(order) > pmax:
+            del seen[order.popleft()]
+    return None
+
+
+def shape_key(c, tbl, p):
+    """周期 p の状態の「形」の目印（位置と位相によらない）。同じものに落ち着いた種をまとめるのに使う"""
+    keys = []
+    for _ in range(p):
+        q = np.argwhere(c)
+        if len(q):
+            q = q - q.min(0)
+        keys.append(hash(tuple(map(tuple, q.tolist()))))
+        c, _ = step(c, tbl)
+    return min(keys)
+
+
+def verify_fast(cells, rule, shape, tmax=3000, pmax=512):
+    """verify と同じ判定を、くり返したらすぐ止めて行う。返り値: None（銃ではない）か dict"""
+    tbl = rule_table(rule, len(shape))
+    r = settle(place(cells, shape), tbl, tmax, pmax)
+    if r is None:
+        return {"period": None, "kill_per_period": None, "long": True}
+    p, k, c, t = r
+    if k == 0:
+        return None
+    return {"period": p, "kill_per_period": k, "final": c, "settle_time": t}
+
+
+def wall_attached(c, tbl, p, d=2):
+    """周期 p の状態で、1 周期のあいだずっと生きているセル（止まっている部分）が壁から d 以内にあるか。
+    あれば「壁までつながった形」：ふくらんで壁に届いた形が、壁で削られながら止まっているだけで、銃ではない
+    （銃なら壁に届くのは飛んでくる宇宙船だけなので、壁の近くにずっと生きているセルはない）"""
+    inter = c.astype(bool).copy(); x = c
+    for _ in range(p - 1):
+        x, _ = step(x, tbl)
+        inter &= x.astype(bool)
+    if not inter.any():
+        return False
+    q = np.argwhere(inter)
+    near = np.minimum(q, np.array(c.shape) - 1 - q).min(1)
+    return bool((near <= d).any())
+
+
 def emitted_objects(final, tbl_rule, min_dist=6):
     """最終状態を塊に分けて、壁の近く（＝外へ向かっているもの）の塊の座標を返す"""
     lab, n = label(final, np.ones((3,) * final.ndim))
