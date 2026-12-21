@@ -5,6 +5,8 @@
 [![License: MIT](https://img.shields.io/github/license/y177649/life-game-3d?style=flat-square)](./LICENSE)
 [![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](#)
 
+For **where everything is**, see [docs/MAP.md](docs/MAP.md) (repository map, in Japanese); for the current status, see [docs/STATUS.md](docs/STATUS.md).
+
 ## Abstract
 
 This repository provides a minimal implementation of Conway's Game of Life and its extension to a three-dimensional lattice of 40 × 40 × 40 cells with periodic boundary conditions. Applying the two-dimensional rule B3/S23 directly to the 26-cell Moore neighborhood leads to unbounded growth: a 12³ seed region expands to approximately 10⁴ live cells within a few dozen generations. In contrast, the rule 4555 (B5/S45) proposed by Bays (1987) reproduces the qualitative behavior of the two-dimensional Game of Life: a random initial configuration grows transiently and then decays to a small population of still lifes and oscillators. We further reconstruct the 10-cell, period-4 glider of rule 4555 by exhaustive search under the constraints stated in the original paper, and visualize four such gliders on the torus. A GPU soup search over Bays' rules has also found four new spaceships and two glider guns in rule 3D3,6/5 (Sections 4.5 and 4.6).
@@ -44,6 +46,7 @@ $$
 | `viewer/lifegame3d_balanced.py` | 3D, 40³ | B5/S45 (Bays 4555) | Random at 20% density over the whole lattice |
 | `viewer/lifegame3d_glider.py` | 3D, 40³ | B5/S45 (Bays 4555) | Four gliders in non-colliding positions |
 | `viewer/lifegame3d_gun.py` | 3D, unbounded (100³ shown) | B5/S36 | Glider gun 1 (212 cells, §4.6) |
+| `viewer/view_found.py` | 3D, unbounded | per file | Pick any of the 21 found patterns (ships, guns, logic circuits) from a list |
 
 In Bays' notation $E_l E_u F_l F_u$, a live cell survives if $E_l \le n \le E_u$ and a dead cell becomes alive if $F_l \le n \le F_u$; thus 4555 corresponds to $S = \{4, 5\}$ and $B = \{5\}$.
 
@@ -148,6 +151,8 @@ python viewer/lifegame3d_explode.py
 python viewer/lifegame3d_balanced.py
 python viewer/lifegame3d_glider.py
 python viewer/lifegame3d_gun.py
+python viewer/view_found.py      # pick a found pattern from a list (add part of a name to open it directly, e.g. p80)
+python viewer/found/gun_3-6-5_p80_min48.py   # one runnable file per found pattern (21 in viewer/found/)
 ```
 
 On Windows, use `py` instead of `python` if the latter is not on your PATH.

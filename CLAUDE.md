@@ -7,6 +7,7 @@
 1. [docs/STATUS.md](docs/STATUS.md)：今の状況、実行中のもの、次にやること、環境の制約
 2. [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md)：これまでの疑問・行動・結果の記録
 3. [search/README.md](search/README.md)：探索プログラムの説明と使い方
+4. [docs/MAP.md](docs/MAP.md)：どこに何があるか（ファイルを足したり動かしたりしたら、ここも直す）
 
 ## このリポジトリ
 
