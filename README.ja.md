@@ -7,11 +7,11 @@
 
 ## 概要
 
-本リポジトリは、コンウェイのライフゲームと、それを周期境界条件つきの 40 × 40 × 40 の3次元格子へ拡張したものの最小限の実装である。2次元のルール B3/S23 を26近傍のムーア近傍にそのまま適用すると、個体数は際限なく増加し、12³ の初期領域が数十世代で約10⁴セルに達する。一方、Bays (1987) が提案したルール 4555（B5/S45）では、ランダムな初期配置が一時的に増加した後に減衰し、少数の静止物体と振動子が残る。これは2次元のライフゲームと定性的に同じ振る舞いである。さらに、原論文に記された条件のもとで総当たり探索を行い、ルール 4555 の10セル・周期4のグライダーを再構成して、トーラス上で4体を可視化した。
+本リポジトリは、コンウェイのライフゲームと、それを周期境界条件つきの 40 × 40 × 40 の3次元格子へ拡張したものの最小限の実装である。2次元のルール B3/S23 を26近傍のムーア近傍にそのまま適用すると、個体数は際限なく増加し、12³ の初期領域が数十世代で約10⁴セルに達する。一方、Bays (1987) が提案したルール 4555（B5/S45）では、ランダムな初期配置が一時的に増加した後に減衰し、少数の静止物体と振動子が残る。これは2次元のライフゲームと定性的に同じ振る舞いである。さらに、原論文に記された条件のもとで総当たり探索を行い、ルール 4555 の10セル・周期4のグライダーを再構成して、トーラス上で4体を可視化した。また、GPU を使った Bays のルールの探索で、新しい宇宙船を4つと、ルール 3D3,6/5 のグライダー銃を2つ見つけた（第4.5節と第4.6節）。
 
 | 3DでのB3/S23（際限ない増加） | B5/S45（Bays 4555） | Bays 4555 のグライダー |
 |---|---|---|
-| ![explode](screenshot_explode.png) | ![balanced](screenshot_balanced.png) | ![glider](screenshot_glider.png) |
+| ![explode](docs/images/explode.png) | ![balanced](docs/images/balanced.png) | ![glider](docs/images/glider.png) |
 
 ## 1. はじめに
 
@@ -39,10 +39,11 @@ $$
 
 | スクリプト | 次元 | ルール | 初期配置 |
 |---|---|---|---|
-| `lifegame2d.py` | 2次元、40² | B3/S23 | 手描き、または密度25%のランダム |
-| `lifegame3d_explode.py` | 3次元、40³ | B3/S23 | 中央 12³ の領域に密度30%のランダム |
-| `lifegame3d_balanced.py` | 3次元、40³ | B5/S45（Bays 4555） | 格子全体に密度20%のランダム |
-| `lifegame3d_glider.py` | 3次元、40³ | B5/S45（Bays 4555） | 互いに衝突しない位置に置いた4体のグライダー |
+| `viewer/lifegame2d.py` | 2次元、40² | B3/S23 | 手描き、または密度25%のランダム |
+| `viewer/lifegame3d_explode.py` | 3次元、40³ | B3/S23 | 中央 12³ の領域に密度30%のランダム |
+| `viewer/lifegame3d_balanced.py` | 3次元、40³ | B5/S45（Bays 4555） | 格子全体に密度20%のランダム |
+| `viewer/lifegame3d_glider.py` | 3次元、40³ | B5/S45（Bays 4555） | 互いに衝突しない位置に置いた4体のグライダー |
+| `viewer/lifegame3d_gun.py` | 3次元、端なし（表示は 100³） | B5/S36 | グライダー銃 1（212セル、4.6節） |
 
 Bays の表記 $E_l E_u F_l F_u$ では、生セルは $E_l \le n \le E_u$ のとき生存し、死セルは $F_l \le n \le F_u$ のとき誕生する。したがって 4555 は $S = \{4, 5\}$、$B = \{5\}$ に対応する。
 
@@ -96,11 +97,24 @@ x=0      x=1      x=2      x=3        （断面：y を縦、z を横に並べ�
 
 ### 4.4 グライダー
 
-40³ のトーラス上では、各グライダーは160世代で初期位置に戻る。`lifegame3d_glider.py` の4体は、1,000世代の間衝突しないように配置した。格子全体にランダムな初期配置を置いて300世代動かす試行を30回、一辺3〜4セルの小さな初期配置から40世代動かす試行を20,000回行ったが、グライダーは一度も自然発生しなかった。これは、観察されたグライダーが1つのみであったという Bays (1987) の報告と整合する。
+40³ のトーラス上では、各グライダーは160世代で初期位置に戻る。`viewer/lifegame3d_glider.py` の4体は、1,000世代の間衝突しないように配置した。格子全体にランダムな初期配置を置いて300世代動かす試行を30回、一辺3〜4セルの小さな初期配置から40世代動かす試行を20,000回行ったが、グライダーは一度も自然発生しなかった。これは、観察されたグライダーが1つのみであったという Bays (1987) の報告と整合する。
 
 ### 4.5 ほかの Bays のルールでの新しい宇宙船
 
 Bays の論文の18ルールで、GPU を使ったランダムな種の探索（1ルールあたり約1,700万〜4,500万個の対称な種。コードは `search/`）を行い、Bays の論文、Bentley の SAT カタログ、ConwayLife フォーラム、LifeWiki のいずれにも載っていない宇宙船を4つ見つけた。3D5,7/6（B6/S57）の周期14・2c/7 の鏡映型の船と周期8・c/2 の船、3D2,5/5（B5/S25）の周期4・c/4 の船、3D5,8/5（B5/S58）の周期8・(0,1,1)c/2 の船である。2026年12月10日に ConwayLife フォーラムで報告した（https://conwaylife.com/forums/viewtopic.php?t=7605 ）。パターン、動くルールの範囲、小さな結果（既知のグライダーにおまけが付いたもの）は `search/ships/` と `search/README.md` にある。
+
+### 4.6 3D3,6/5 のグライダー銃
+
+同じ探索で、3D3,6/5（B5/S36）のグライダー銃を2つ見つけた。3D3,6/5 は、Bays (2006) がグライダーを報告したルールの1つである。どちらも対称なランダムな種から自然にできた。どちらも周期48で、48世代ごとに、向かい合う2つの向きへ宇宙船を1隻ずつ出す。出す宇宙船は2つの銃で同じで、周期20、1周期で (0,0,15) 進む（3c/4 の直進）。セルの数は位相により36〜252である。
+
+| 銃 | 見つけた日 | セル数 | 外接箱 | 出すもの | パターン |
+|---|---|---|---|---|---|
+| 1 | 2026年12月12日 | 212 | 10 × 16 × 39 | z の両向きへ1隻ずつ | `search/runs/gun_3-6-5_p288_core.rle3` |
+| 2 | 2026年12月13日 | 128 | 12 × 12 × 12 | x の両向きへ1隻ずつ | `search/runs/gun_36_5_p96_c34_1.rle3` |
+
+2つの銃は、動く部分（エンジン）が異なる。どちらも、探索のコードとは別に書いた計算で端のない空間で確かめた（中心部が48世代ごとに繰り返し、セルの数が240世代ごとにちょうど1152、1088ずつ増える）。また Golly 5.1 の 3D.lua でも動かし、比べたすべての世代で結果が一致した。宇宙船だけのパターンは `search/runs/ship_3-6-5_p20_3c4.rle3` にある。このルールの銃も、この宇宙船も、先の報告は見つからなかった。2026年12月15日に ConwayLife フォーラムで報告した（https://conwaylife.com/forums/viewtopic.php?t=7613 ）。詳しくは `docs/RESEARCH_LOG.md` にある。
+
+銃 1 は、セルを消すことで大きく小さくできた。鏡映対称を保った80セルの形（`search/runs/gun_3-6-5_p48_min80_sym.rle3`）と、対称でない58セルの形（`search/runs/gun_3-6-5_p48_min58.rle3`）で、どちらも 10 × 8 × 9 の箱に収まり、同じように働く（周期48、1,500世代のあいだ240世代ごとにちょうど1152セル増える）。銃 2 は、1セルも、鏡映の組も、つながったかたまりも消せない。
 
 ## 5. 限界
 
@@ -108,6 +122,7 @@ Bays の論文の18ルールで、GPU を使ったランダムな種の探索（
 - **確率的な初期条件**：スクリプトは乱数のシードを固定していないため、第4節の値は統制された試行集団の平均ではなく、個々の試行の代表値である。
 - **グライダーの再構成**：グライダーは Bays (1987) の本文に記された条件から再構成したものであり、公表された座標に基づくものではない。
 - **ルールの総当たり**：第4.3節の比較は定性的な評価であり、そのためのスクリプトは本リポジトリに含めていない。
+- **グライダー銃**：銃 2 はセルを消すだけでは小さくならない。銃 1 はセルを消して小さくしただけで、触媒を作り替える試みはしていない。
 
 ## 6. 使い方
 
@@ -128,10 +143,11 @@ pip install -r requirements.txt
 ### 実行
 
 ```
-python lifegame2d.py
-python lifegame3d_explode.py
-python lifegame3d_balanced.py
-python lifegame3d_glider.py
+python viewer/lifegame2d.py
+python viewer/lifegame3d_explode.py
+python viewer/lifegame3d_balanced.py
+python viewer/lifegame3d_glider.py
+python viewer/lifegame3d_gun.py
 ```
 
 Windows で `python` が見つからない場合は `py` に置き換える。
@@ -154,14 +170,16 @@ Windows で `python` が見つからない場合は `py` に置き換える。
 
 ```
 life-game-3d/
-├── lifegame2d.py            # 2次元ライフゲーム（B3/S23）
-├── lifegame3d_explode.py    # 3次元、ルール B3/S23
-├── lifegame3d_balanced.py   # 3次元、ルール B5/S45（Bays 4555）
-├── lifegame3d_glider.py     # 3次元、Bays 4555 のグライダー4体
-├── view3d.py                # 3次元版で共通の更新・描画処理
+├── viewer/                  # 画面で見るプログラム
+│   ├── lifegame2d.py        # 2次元ライフゲーム（B3/S23）
+│   ├── lifegame3d_explode.py # 3次元、ルール B3/S23
+│   ├── lifegame3d_balanced.py # 3次元、ルール B5/S45（Bays 4555）
+│   ├── lifegame3d_glider.py # 3次元、Bays 4555 のグライダー4体
+│   ├── lifegame3d_gun.py    # 3次元、B5/S36 のグライダー銃
+│   └── view3d.py            # 3次元版で共通の更新・描画処理
 ├── search/                  # 宇宙船・グライダー銃の探索コードと、見つけた宇宙船（search/README.md）
 ├── tests/                   # テスト（pytest。GPU は不要）
-├── docs/                    # STATUS.md（今の状況）と RESEARCH_LOG.md（研究ノート）
+├── docs/                    # images/（画面の画像）、STATUS.md（今の状況）と RESEARCH_LOG.md（研究ノート）
 ├── requirements.txt
 ├── CITATION.cff
 └── LICENSE
@@ -171,6 +189,7 @@ life-game-3d/
 
 1. Gardner, M. (1970). Mathematical Games: The fantastic combinations of John Conway's new solitaire game "life". *Scientific American*, 223(4), 120–123.
 2. Bays, C. (1987). Candidates for the Game of Life in Three Dimensions. *Complex Systems*, 1(3), 373–400.
+3. Bays, C. (2006). A Note About the Discovery of Many New Rules for the Game of Three-Dimensional Life. *Complex Systems*, 16(4).
 
 ## 謝辞
 

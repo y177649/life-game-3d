@@ -7,11 +7,11 @@
 
 ## Abstract
 
-This repository provides a minimal implementation of Conway's Game of Life and its extension to a three-dimensional lattice of 40 × 40 × 40 cells with periodic boundary conditions. Applying the two-dimensional rule B3/S23 directly to the 26-cell Moore neighborhood leads to unbounded growth: a 12³ seed region expands to approximately 10⁴ live cells within a few dozen generations. In contrast, the rule 4555 (B5/S45) proposed by Bays (1987) reproduces the qualitative behavior of the two-dimensional Game of Life: a random initial configuration grows transiently and then decays to a small population of still lifes and oscillators. We further reconstruct the 10-cell, period-4 glider of rule 4555 by exhaustive search under the constraints stated in the original paper, and visualize four such gliders on the torus.
+This repository provides a minimal implementation of Conway's Game of Life and its extension to a three-dimensional lattice of 40 × 40 × 40 cells with periodic boundary conditions. Applying the two-dimensional rule B3/S23 directly to the 26-cell Moore neighborhood leads to unbounded growth: a 12³ seed region expands to approximately 10⁴ live cells within a few dozen generations. In contrast, the rule 4555 (B5/S45) proposed by Bays (1987) reproduces the qualitative behavior of the two-dimensional Game of Life: a random initial configuration grows transiently and then decays to a small population of still lifes and oscillators. We further reconstruct the 10-cell, period-4 glider of rule 4555 by exhaustive search under the constraints stated in the original paper, and visualize four such gliders on the torus. A GPU soup search over Bays' rules has also found four new spaceships and two glider guns in rule 3D3,6/5 (Sections 4.5 and 4.6).
 
 | B3/S23 in 3D (unbounded growth) | B5/S45 (Bays 4555) | Bays 4555 gliders |
 |---|---|---|
-| ![explode](screenshot_explode.png) | ![balanced](screenshot_balanced.png) | ![glider](screenshot_glider.png) |
+| ![explode](docs/images/explode.png) | ![balanced](docs/images/balanced.png) | ![glider](docs/images/glider.png) |
 
 ## 1. Introduction
 
@@ -39,10 +39,11 @@ $$
 
 | Script | Dimension | Rule | Initial configuration |
 |---|---|---|---|
-| `lifegame2d.py` | 2D, 40² | B3/S23 | User-drawn, or random at 25% density |
-| `lifegame3d_explode.py` | 3D, 40³ | B3/S23 | Random at 30% density in a central 12³ region |
-| `lifegame3d_balanced.py` | 3D, 40³ | B5/S45 (Bays 4555) | Random at 20% density over the whole lattice |
-| `lifegame3d_glider.py` | 3D, 40³ | B5/S45 (Bays 4555) | Four gliders in non-colliding positions |
+| `viewer/lifegame2d.py` | 2D, 40² | B3/S23 | User-drawn, or random at 25% density |
+| `viewer/lifegame3d_explode.py` | 3D, 40³ | B3/S23 | Random at 30% density in a central 12³ region |
+| `viewer/lifegame3d_balanced.py` | 3D, 40³ | B5/S45 (Bays 4555) | Random at 20% density over the whole lattice |
+| `viewer/lifegame3d_glider.py` | 3D, 40³ | B5/S45 (Bays 4555) | Four gliders in non-colliding positions |
+| `viewer/lifegame3d_gun.py` | 3D, unbounded (100³ shown) | B5/S36 | Glider gun 1 (212 cells, §4.6) |
 
 In Bays' notation $E_l E_u F_l F_u$, a live cell survives if $E_l \le n \le E_u$ and a dead cell becomes alive if $F_l \le n \le F_u$; thus 4555 corresponds to $S = \{4, 5\}$ and $B = \{5\}$.
 
@@ -96,11 +97,24 @@ An exhaustive sweep over combinations of birth and survival counts on the 40³ l
 
 ### 4.4 Gliders
 
-On the 40³ torus each glider returns to its initial position after 160 generations. The four gliders in `lifegame3d_glider.py` are placed so that they do not collide within 1,000 generations. No glider emerged spontaneously in 30 runs of 300 generations from random lattice-wide seeds, nor in 20,000 runs of 40 generations from small seeds of 3–4 cells per side. This is consistent with Bays (1987), who reported only a single observed glider.
+On the 40³ torus each glider returns to its initial position after 160 generations. The four gliders in `viewer/lifegame3d_glider.py` are placed so that they do not collide within 1,000 generations. No glider emerged spontaneously in 30 runs of 300 generations from random lattice-wide seeds, nor in 20,000 runs of 40 generations from small seeds of 3–4 cells per side. This is consistent with Bays (1987), who reported only a single observed glider.
 
 ### 4.5 New spaceships in other Bays rules
 
 A GPU soup search over the 18 rules from Bays' papers (about 17–45 million symmetric soups per rule; code in `search/`) found four spaceships not present in Bays' papers, in Bentley's SAT catalogue, on the ConwayLife forum or on LifeWiki: a period-14 2c/7 glide-reflective ship and a period-8 c/2 ship in 3D5,7/6 (B6/S57), a period-4 c/4 ship in 3D2,5/5 (B5/S25), and a period-8 (0,1,1)c/2 ship in 3D5,8/5 (B5/S58). They were reported on the ConwayLife forum on 10 December 2026 (https://conwaylife.com/forums/viewtopic.php?t=7605). Patterns, rule ranges and smaller results (known gliders with tagalongs) are in `search/ships/` and `search/README.md`.
+
+### 4.6 Glider guns in 3D3,6/5
+
+The same soup search found two glider guns in 3D3,6/5 (B5/S36), one of the rules for which Bays (2006) reported a glider. Both formed naturally from symmetric random soups. Each has period 48 and emits one spaceship in each of two opposite directions every 48 generations. The spaceship is the same for both guns: period 20, displacement (0,0,15) per period (3c/4 orthogonal), 36 to 252 cells depending on the phase.
+
+| Gun | Found | Cells | Bounding box | Output | Pattern |
+|---|---|---|---|---|---|
+| 1 | 12 Dec 2026 | 212 | 10 × 16 × 39 | 1 ship each way along z | `search/runs/gun_3-6-5_p288_core.rle3` |
+| 2 | 13 Dec 2026 | 128 | 12 × 12 × 12 | 1 ship each way along x | `search/runs/gun_36_5_p96_c34_1.rle3` |
+
+The two guns have different engines. Both were checked in unbounded space with a simulator written separately from the search code (the core repeats every 48 generations, and the population grows by exactly 1152 and 1088 cells every 240 generations), and in Golly 5.1's 3D.lua, whose results matched ours at every generation compared. The spaceship alone is in `search/runs/ship_3-6-5_p20_3c4.rle3`. We found no earlier report of a gun in this rule or of this spaceship. The guns were reported on the ConwayLife forum on 15 December 2026 (https://conwaylife.com/forums/viewtopic.php?t=7613). Details are in `docs/RESEARCH_LOG.md` (Japanese).
+
+Gun 1 can be made much smaller by deleting cells: a mirror-symmetric version with 80 cells (`search/runs/gun_3-6-5_p48_min80_sym.rle3`) and an asymmetric version with 58 cells (`search/runs/gun_3-6-5_p48_min58.rle3`), both in a 10 × 8 × 9 box, work in the same way (period 48, population growth of exactly 1152 every 240 generations over 1,500 generations). In gun 2, no cell, mirror pair or connected group can be deleted.
 
 ## 5. Limitations
 
@@ -108,6 +122,7 @@ A GPU soup search over the 18 rules from Bays' papers (about 17–45 million sym
 - **Stochastic initial conditions.** The scripts do not fix a random seed, so the values in Section 4 are representative of individual runs rather than averages over a controlled ensemble.
 - **Glider reconstruction.** The glider was reconstructed from the constraints stated in the text of Bays (1987), not from published coordinates.
 - **Rule sweep.** The rule comparison in Section 4.3 was a qualitative assessment and is not included as a script in this repository.
+- **Glider guns.** Gun 2 cannot be made smaller by deleting cells. Gun 1 was reduced only by deleting cells, not by redesigning its catalysts.
 
 ## 6. Usage
 
@@ -128,10 +143,11 @@ pip install -r requirements.txt
 ### Running
 
 ```
-python lifegame2d.py
-python lifegame3d_explode.py
-python lifegame3d_balanced.py
-python lifegame3d_glider.py
+python viewer/lifegame2d.py
+python viewer/lifegame3d_explode.py
+python viewer/lifegame3d_balanced.py
+python viewer/lifegame3d_glider.py
+python viewer/lifegame3d_gun.py
 ```
 
 On Windows, use `py` instead of `python` if the latter is not on your PATH.
@@ -154,14 +170,16 @@ On Windows, use `py` instead of `python` if the latter is not on your PATH.
 
 ```
 life-game-3d/
-├── lifegame2d.py            # 2D Game of Life (B3/S23)
-├── lifegame3d_explode.py    # 3D, rule B3/S23
-├── lifegame3d_balanced.py   # 3D, rule B5/S45 (Bays 4555)
-├── lifegame3d_glider.py     # 3D, four Bays 4555 gliders
-├── view3d.py                # Shared update and rendering code for 3D
+├── viewer/                  # Interactive viewers
+│   ├── lifegame2d.py        # 2D Game of Life (B3/S23)
+│   ├── lifegame3d_explode.py # 3D, rule B3/S23
+│   ├── lifegame3d_balanced.py # 3D, rule B5/S45 (Bays 4555)
+│   ├── lifegame3d_glider.py # 3D, four Bays 4555 gliders
+│   ├── lifegame3d_gun.py    # 3D, glider gun in B5/S36
+│   └── view3d.py            # Shared update and rendering code for 3D
 ├── search/                  # Spaceship and glider-gun search code, found ships (see search/README.md)
 ├── tests/                   # Tests (pytest; no GPU needed)
-├── docs/                    # STATUS.md (current status) and RESEARCH_LOG.md (research notes, Japanese)
+├── docs/                    # images/ (screenshots), STATUS.md (current status) and RESEARCH_LOG.md (research notes, Japanese)
 ├── requirements.txt
 ├── CITATION.cff
 └── LICENSE
@@ -171,6 +189,7 @@ life-game-3d/
 
 1. Gardner, M. (1970). Mathematical Games: The fantastic combinations of John Conway's new solitaire game "life". *Scientific American*, 223(4), 120–123.
 2. Bays, C. (1987). Candidates for the Game of Life in Three Dimensions. *Complex Systems*, 1(3), 373–400.
+3. Bays, C. (2006). A Note About the Discovery of Many New Rules for the Game of Three-Dimensional Life. *Complex Systems*, 16(4).
 
 ## Acknowledgments
 

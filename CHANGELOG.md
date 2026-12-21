@@ -8,7 +8,10 @@
 - 銃の部品の SAT 探索（`search/satparts.py`：eater、reflector、emitter）と、pandas を読み込まない OR-Tools の入り口（`search/satcore.py`）
 - グライダー銃の GPU 探索（`search/gungpu.py`, `search/gunsearch_gpu.py`）と CPU での確認（`search/gunverify.py`）
 
+- グライダー銃を 3D の画面で見る `viewer/lifegame3d_gun.py`
+
 ### Changed
+- 表示プログラムを `viewer/` に、画面の画像を `docs/images/` に移した
 - グライダー銃の GPU 探索を「決着した種からすぐ入れ替える」方式に作り直した（32³ の箱で毎秒 6,500 個 → 140万〜270万個）。候補の確認を2段にし、くり返したらすぐ止めるようにした
 - `search/satship.py` は、OR-Tools の `cp_model` が読み込めないとき `satcore.py` を使う
 - テスト（`tests/`）と GitHub Actions での自動テスト
