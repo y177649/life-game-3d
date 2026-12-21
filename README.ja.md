@@ -5,6 +5,8 @@
 [![License: MIT](https://img.shields.io/github/license/y177649/life-game-3d?style=flat-square)](./LICENSE)
 [![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](#)
 
+**どこに何があるか**は [docs/MAP.md](docs/MAP.md)（リポジトリの地図）、今の状況は [docs/STATUS.md](docs/STATUS.md) にあります。
+
 ## 概要
 
 本リポジトリは、コンウェイのライフゲームと、それを周期境界条件つきの 40 × 40 × 40 の3次元格子へ拡張したものの最小限の実装である。2次元のルール B3/S23 を26近傍のムーア近傍にそのまま適用すると、個体数は際限なく増加し、12³ の初期領域が数十世代で約10⁴セルに達する。一方、Bays (1987) が提案したルール 4555（B5/S45）では、ランダムな初期配置が一時的に増加した後に減衰し、少数の静止物体と振動子が残る。これは2次元のライフゲームと定性的に同じ振る舞いである。さらに、原論文に記された条件のもとで総当たり探索を行い、ルール 4555 の10セル・周期4のグライダーを再構成して、トーラス上で4体を可視化した。また、GPU を使った Bays のルールの探索で、新しい宇宙船を4つと、ルール 3D3,6/5 のグライダー銃を2つ見つけた（第4.5節と第4.6節）。
@@ -44,6 +46,7 @@ $$
 | `viewer/lifegame3d_balanced.py` | 3次元、40³ | B5/S45（Bays 4555） | 格子全体に密度20%のランダム |
 | `viewer/lifegame3d_glider.py` | 3次元、40³ | B5/S45（Bays 4555） | 互いに衝突しない位置に置いた4体のグライダー |
 | `viewer/lifegame3d_gun.py` | 3次元、端なし（表示は 100³） | B5/S36 | グライダー銃 1（212セル、4.6節） |
+| `viewer/view_found.py` | 3次元、端なし | ファイルごと | 見つけた形 21 個（宇宙船・銃・論理回路）を一覧から選ぶ |
 
 Bays の表記 $E_l E_u F_l F_u$ では、生セルは $E_l \le n \le E_u$ のとき生存し、死セルは $F_l \le n \le F_u$ のとき誕生する。したがって 4555 は $S = \{4, 5\}$、$B = \{5\}$ に対応する。
 
@@ -148,6 +151,8 @@ python viewer/lifegame3d_explode.py
 python viewer/lifegame3d_balanced.py
 python viewer/lifegame3d_glider.py
 python viewer/lifegame3d_gun.py
+python viewer/view_found.py      # 見つけた形を一覧から選んで見る（名前の一部を付けると直接開く。例：p80）
+python viewer/found/gun_3-6-5_p80_min48.py   # 見つけた形 1 つにつき 1 ファイル（viewer/found/ に 21 個）
 ```
 
 Windows で `python` が見つからない場合は `py` に置き換える。
