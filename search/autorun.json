@@ -1,0 +1,8 @@
+{
+ "idle_sec": 600,
+ "cpu": [
+  {"name": "module2a", "cmd": ["python", "-X", "utf8", "-u", "logic36_module2.py", "results/logic36_parts", "1800"], "env": {"NP": 12}, "pass": "できた："},
+  {"name": "module2b", "when": "-module2a", "cmd": ["python", "-X", "utf8", "-u", "logic36_module2.py", "results/logic36_parts", "7200"], "env": {"NP": 12}, "pass": "できた："}
+ ],
+ "gpu": {"cmd": ["python", "-X", "utf8", "-u", "gunsearch_gpu.py", "results/autorun/gpu_{seed}", "--rules", "3,6/5", "--box", "40,40,64", "--smin", "4", "--smax", "9", "--dmin", "0.15", "--dmax", "0.5", "--batch", "8192", "--hours", "24", "--workers", "2", "--seed", "{seed}"], "seed0": 20261300}
+}
