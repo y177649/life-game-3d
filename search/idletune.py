@@ -46,20 +46,22 @@ class Tuner:
         return self.gpu[0] / 100 * self.gpu[1]
 
     def _set(self, n):
-        W = self._workers(); n = max(1, min(n, len(W))); want = W[n:]  # pid の大きいものから止める
+        """働き手を n 個だけ動かす（pid の大きいものから止める）。Windows の一時停止は回数を数える（2 回止めたら 2 回再開しないと動かない）ので、
+        状態が変わる働き手だけに suspend / resume を 1 回ずつ送る"""
+        W = self._workers(); n = max(1, min(n, len(W))); want = W[n:]
         for p in W:
             try:
-                p.suspend() if p in want else p.resume()
+                if p in want and p not in self.off:
+                    p.suspend()
+                elif p not in want and p in self.off:
+                    p.resume()
             except psutil.Error:
                 pass
         self.off = want
 
-    def reapply(self):  # 全体の一時停止から戻ったとき、調整で止めていた働き手をまた止める
-        for p in self.off:
-            try:
-                p.suspend()
-            except psutil.Error:
-                pass
+    def reapply(self):
+        """何もしない。全体の一時停止（全員に 1 回）と再開（全員に 1 回）で回数がつり合うので、調整で止めた働き手は止まったまま。
+        前は、ここでもう 1 回止めていたため回数が 2 になり、調整で 1 回再開しても動かない働き手が残った（12月21日の module2d）"""
 
     def status(self):
         W = len(self._workers()); u, c, w = self.gpu
