@@ -7,6 +7,7 @@ J={'move_0_3':(f'{S}/m/move_0_3',M,'0,3',4,203926,434278),'move_1_1':(f'{S}/g9/r
    'double_1_0':(f'{S}/g12/run',B,'1,0',8,1677727,2023279),'move_3_2':(f'{S}/m/move_3_2',M,'3,2',12,2277526,2507878)}
 end=time.time()+3*86400
 while J and time.time()<end:
+    time.sleep(30)                                                          # これがないと、待つ間ずっと CPU を 1 個使い切る
     for n,(p,lay,a,F,lo,hi) in list(J.items()):
         try: g=json.load(open(p+'.json'))['gens']
         except Exception: continue

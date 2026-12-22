@@ -1,6 +1,6 @@
 # Draft for the forum (not posted)
 
-> 下書き（2026年12月22日）。投稿するかどうか、いつするかはユーザーが決める。人の確認がまだなので、「証明した」とは書かず、確認をお願いする形にしてある。
+> 下書き（2026年12月23日）。投稿するかどうか、いつするかはユーザーが決める。人の確認がまだなので、「証明した」とは書かず、確認をお願いする形にしてある。
 
 **Suggested title:** B5/S36 in 3D (26 neighbours): a construction of arbitrary counter machines from finitely many cells — looking for reviewers
 
@@ -13,11 +13,11 @@ I have been working on the 3D rule **B5/S36** (Bays notation 3,6/5, 26 neighbour
 **What it is built from**
 
 - the period-20 ship that moves 15 cells every 20 generations
-- a period-48 gun with 58 cells
+- a period-48 gun that starts from 58 cells
 - 90-degree collisions in which one ship survives untouched and the other vanishes. A stream of ships from a gun that is crossed by signals a, b, … therefore carries NOR(a, b, …). Because the signal survives, no separate splitter is needed.
 - a 4-cell still life, (0,0,1), (1,0,1), (0,1,0), (1,1,0), used as a sliding memory. Its height divided by 15 is the value of the counter. A salvo of 22 ships moves it up by one unit and 2 ships move it down by one unit. A ship crossing at height 0 tests for zero: it is destroyed if the block is there and passes otherwise.
 
-The sliding-block idea is not new; it goes back to Conway and was used by Hickerson and Chapman in 2D. What I think is new is having all of these parts in one 3D rule, with a finite starting pattern.
+The sliding-block idea is not new; it goes back to Conway and was used by Hickerson and Chapman in 2D. What I think is new is having all of these parts in B5/S36, with a finite starting pattern and a written proof. Related work in another 3D rule: E. J. Mansmann published a period-508 gun in B6/S3578 (https://doi.org/10.5281/zenodo.25093736) and says that counters, register machines and a small halting Turing machine were also built there; those details are not published yet, so I have not compared them.
 
 **What has been checked by computer**
 
@@ -28,7 +28,7 @@ The sliding-block idea is not new; it goes back to Conway and was used by Hicker
 
 **A machine that has been run**
 
-A two-instruction machine (while A > 0: A−−, B++; then halt) was simulated generation by generation, starting from 1,792,009 live cells. The only cells removed were ships that had passed their last collision and could no longer meet anything. Starting from A = 1, B = 1:
+A two-instruction machine (while A > 0: A−−, B++; then halt) was simulated generation by generation, starting from 1,792,009 live cells. The only cells removed were ships that had passed their last collision and ships fired backwards by the guns; neither can meet anything any more. Starting from A = 1, B = 1:
 
 | generation | A | B |
 |---|---|---|
@@ -38,7 +38,7 @@ A two-instruction machine (while A > 0: A−−, B++; then halt) was simulated g
 
 The halt signal was seen at generation 240,800. A second layout of the same machine, started with A = 2, B = 1 (1,724,862 cells), reached A = 0, B = 3 by generation 328,400, and its halt signal was seen at generation 413,600. The same layout, changing only the starting heights of the two blocks, also ran correctly from A = 3, B = 2 (halted with 0, 5) and from A = 0, B = 2 (halted with 0, 2). From A = 5, B = 3 it reached 0, 8 by generation 847,200, and its halt signal was seen at generation 922,400. In the 3+2 run, ships were compared with the prediction of the logic 95,149 times in total, with no mismatch. To keep it small, this machine uses a special compact layout that leaves out the circuit that selects between instructions; it is not the output of the general compiler. A machine wired by the general compiler, including the circuit that selects instructions (6,484,547 cells), also computed 1 + 1: it reached A = 0, B = 2 by generation 641,600, and its halt signal was seen at generation 922,400, with no mismatch in 137,235 ship comparisons.
 
-An AI agent that was given only a data file describing the parts (`runs/logic_3-6-5_spec.json.gz`), and none of my code, wrote its own simulator and checks. It reproduced the gun, the 730 collision types and the counter operations (`search/independent`).
+An AI agent that was given only a data file describing the parts (`search/runs/logic_3-6-5_spec.json.gz`), and none of my code, wrote its own simulator and checks. It reproduced the gun, the 730 collision types and the counter operations (`search/independent`).
 
 **What I would like to know**
 
@@ -46,6 +46,6 @@ An AI agent that was given only a data file describing the parts (`runs/logic_3-
 2. Is the period-48 gun, or any other gun in B5/S36, already known?
 3. Can you find a gap in the wiring lemma or in the control circuit?
 
-Code, layouts and the proof (in Japanese) are here: https://github.com/y177649/life-game-3d . The main checks can be rerun in about two minutes with `python -X utf8 logic36_verify.py short` in the `search` folder.
+Code, layouts and the proof (in Japanese) are here: https://github.com/y177649/life-game-3d (branch `counter-machine`). The main checks can be rerun in about four minutes with `python -X utf8 logic36_verify.py short` in the `search` folder.
 
 AI disclosure: the search programs, the checks and the text were written with the help of Claude (Anthropic).
