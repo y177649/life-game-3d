@@ -71,7 +71,7 @@ life-game-3d/
 | 周期 80 の銃（候補） | `search/runs/gun_3-6-5_p80_min48.rle3` | 48 セル。80 世代ごとに左右へ 1 隻ずつ。文献・フォーラムとの照合はまだ |
 | 周期 120 の銃（候補） | `search/runs/gun_3-6-5_p120.rle3` | 48 セル。120 世代ごとに左右へ宇宙船を出す。縮小と、文献・フォーラムとの照合はまだ |
 | 論理ゲート | `search/runs/logic_3-6-5_AND.rle3` ほか NOR・NOT・OR | 銃と衝突で作った論理回路 |
-| カウンタの +1・−1 | `search/runs/logic_3-6-5_counter_plus.rle3`、`_minus.rle3` | 静物の位置で数を表す |
+| カウンタの +1・−1 | `search/runs/logic_3-6-5_counter_plus.rle3`、`_minus.rle3` | 静物の位置で数を表す（平らな静物用）。機械で使っているものは `logic_3-6-5_machine_plus.rle3`、`_minus.rle3`（斜めの静物） |
 | ルール 110 の回路 | `search/runs/logic_3-6-5_rule110.json` | 無限に並べるとルール 110 が動く置き方（弱い万能性） |
 | 知っている銃の一覧 | `search/runs/known_guns.json` | 同じ銃を新発見と数えないための目印 |
 

@@ -101,9 +101,19 @@ def fig3(o):
             e = M2.run(e, 1, 10**6)
         T += 1
     assert M2.same(e, B + [0, 0, 15]), "+1 の結果が違う"; print("+1 の宇宙船", len(on), "隻")
-    for x, c, n in ((30, AQUA, "静物（2×2×1）"), (180, ORANGE, "宇宙船と、反応の途中のセル")):
+    for x, c, n in ((30, AQUA, "静物（4 セル）"), (180, ORANGE, "宇宙船と、反応の途中のセル")):
         pg.d.rectangle([x * SS, 540 * SS, (x + 14) * SS, 554 * SS], fill=c); pg.text(x + 21, 547, n, 13, SUB)
     pg.save("fig3_plus1.png")
+
+
+def salvo(o):
+    """機械で使っている +1 と -1 の宇宙船の並びと静物を、1 つの形（RLE3）として書き出す。確かめるのは logic36_independent.py"""
+    from ship_info import parse_rle3, rle3
+    L, inp, own, pat = module(o); B = np.array(L.D["block"], np.int64)
+    for f, n, nm in ((1, 0, "plus"), (-1, 1, "minus")):
+        A, _ = L.ships((f,), 0, 160, 144); on = [(L.ln[l, c], s) for l in (0, 1) for s, c in A[l] if c is not None]; T = min(int((-120 - q[1][2]) / -.75 * -1 + q[0] + GP * s) for q, s in on)
+        c = np.concatenate([B + [0, 0, 15 * n]] + [SH[Z].at(T - q[0] - GP * s) + q[1] for q, s in on]); assert len(np.unique(c, axis=0)) == len(c); t = rle3(c.tolist(), "3,6/5", int(np.ptp(c, axis=0).max()) + 40)
+        open(f"runs/logic_3-6-5_machine_{nm}.rle3", "w", encoding="utf8", newline="\n").write(t); print(nm, len(on), "隻", len(c), "セル", np.ptp(c, axis=0) + 1)
 
 
 def fig4(o):

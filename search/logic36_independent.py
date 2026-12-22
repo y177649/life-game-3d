@@ -52,15 +52,6 @@ def same(a, b):
     return len(a) == len(b) and np.array_equal(enc(a), enc(b))
 
 
-def blocks(c):
-    """2×2×1 の静物だけの場所（ほかのセルから 3 マス以上離れたもの）"""
-    s = set(map(tuple, c.tolist())); r = []
-    for x, y, z in s:
-        if {(x + 1, y, z), (x, y + 1, z), (x + 1, y + 1, z)} <= s and sum((x + i, y + j, z + k) in s for i in range(-3, 5) for j in range(-3, 5) for k in range(-3, 4)) == 4:
-            r.append((x, y, z))
-    return r
-
-
 def parts(D="runs"):
     r = {}; s = read(f"{D}/ship_3-6-5_p20_3c4.rle3"); e = run(s, 20); d = e.min(0) - s.min(0); r["宇宙船：20 世代で同じ形、1 つの軸に 15 マス"] = same(e, s + d) and sorted(np.abs(d).tolist()) == [0, 0, 15]
     r["宇宙船：20 世代より前には同じ形にもどらない"] = not any(len(x) == len(s) and same(x - x.min(0), s - s.min(0)) for x in (run(s, i) for i in range(1, 20)))
@@ -69,8 +60,9 @@ def parts(D="runs"):
     f = lambda c, s: c[(c[:, far[0]] - g[:, far[0]].mean()) * s > 200]      # 遠くは、36 マスおきの宇宙船の列だけ
     r["銃：前後に、36 マス（48 世代）おきの宇宙船の列"] = len(far) == 1 and all(len(f(b, s)) > 0 for s in (1, -1)) and all(set(enc(x[np.abs(x[:, far[0]] - x[:, far[0]].mean()) < 40]).tolist()) <= set(enc(b).tolist()) for s in (1, -1) for x in [f(a, s)])
     for nm, f_, w in (("+1", "plus", 15), ("-1", "minus", -15)):
-        p = read(f"{D}/logic_3-6-5_counter_{f_}.rle3"); z0 = blocks(p); q = run(p, 1000); z1 = blocks(q)      # z0 には、静物のほかに、宇宙船の一部がたまたま同じ形のものも入る
-        r[f"{nm}：静物が z の向きに {w} マス動き、ほかに何も残らない"] = len(q) == 4 and len(z1) == 1 and (z1[0][0], z1[0][1], z1[0][2] - w) in z0
+        for ti, kind in (("機械で使う形", "machine"), ("前に見つけた、平らな静物の形", "counter")):
+            p = read(f"{D}/logic_3-6-5_{kind}_{f_}.rle3"); q = run(p, 5000 if len(p) > 1000 else 1000); s = set(map(tuple, p.tolist()))
+            r[f"{nm}（{ti}）：4 セルの静物だけが残り、z の向きに {w} マス動いている"] = len(q) == 4 and same(run(q, 1), q) and all((x, y, z - w) in s for x, y, z in q.tolist())
     return r
 
 

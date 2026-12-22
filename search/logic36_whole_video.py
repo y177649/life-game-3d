@@ -11,7 +11,7 @@ from logic36_circuit import V
 from logic36_logic import read_layout
 from logic36_video import BG, H, SS, W, card, draw, font
 
-COL = {"論理の列": (74, 176, 255), "中継の列": (112, 124, 156), "カウンターへの列": (255, 150, 60), "始まりの合図": (255, 92, 138)}; Y = (255, 214, 64); INK = (240, 244, 255); SUB = (176, 188, 214)
+COL = {"論理の列": (74, 176, 255), "中継の列": (112, 124, 156), "カウンターへの列": (255, 150, 60), "始まりの合図": (255, 92, 138)}; BLOCK = np.array([[0, 0, 1], [1, 0, 1], [0, 1, 0], [1, 1, 0]]); Y = (255, 214, 64); INK = (240, 244, 255); SUB = (176, 188, 214)
 
 
 def kind(n):
@@ -61,18 +61,18 @@ class Scene:
 def near(C, r, g, num, title, sub):
     c = C[(C[:, 0] == g) & (C[:, 1] == r)][:, 2:]; c = c[c[:, 2] > -42]; still = np.zeros(len(c), bool)
     for v in range(4):
-        m = (c[:, :2] >= 0).all(1) & (c[:, :2] <= 1).all(1) & (c[:, 2] == 15 * v); still |= m if m.sum() == 4 else False
-    near_ = np.abs(c[:, None] - c[None]).max(2) <= 2 if len(c) < 4000 else None
-    still &= near_.sum(1) == 4 if near_ is not None else False; gd, lab = [], []; right = np.array([-np.sin(.4), np.cos(.4), 0])
+        m = np.isin(c @ [1, 100, 10000], (BLOCK + [0, 0, 15 * v]) @ [1, 100, 10000]) & (np.abs(c[:, :2]) < 2).all(1); w = (np.abs(c[:, :2]) <= 4).all(1) & (np.abs(c[:, 2] - 15 * v) <= 4)
+        still |= m if m.sum() == 4 and w.sum() == 4 else False              # まわりにほかのセルがないときだけ、静物として塗る
+    gd, lab = [], []; right = np.array([-np.sin(.4), np.cos(.4), 0])
     for v in range(4):
-        p = np.array([1, 1, 15 * v + .5]); gd.append((p - right * 5, p + right * 5, (110, 122, 156))); lab.append((p + right * 42, str(v), (130, 142, 176)))
-    return draw(c, [Y if s else (255, 128, 72) for s in still], (np.array([1., 1., 10.]), .4, .16, 6.0), title, sub + f"　　第 {g:,} 世代", [], gd, lab)
+        p = np.array([1, 1, 15 * v + .5]); gd.append((p - right * 7, p + right * 7, (110, 122, 156))); lab.append((p + right * 9, str(v), (130, 142, 176)))
+    return draw(c, [Y if s else (255, 128, 72) for s in still], (np.array([1., 1., 17.]), .4, .16, 8.4), title, sub + f"　　第 {g:,} 世代", [], gd, lab)
 
 
 def main(path, rec, out, only=None):
     D = read_layout(path); z = np.load(rec); F, C, N, base = z["frames"], z["close"], z["counts"], z["base"]; S = Scene(D, base); G = np.unique(F[:, 0]); p = F[F[:, 0] == G[0]][:, 1:]; S.fit(p[S.cls(p) != 3].astype(float)); num = lambda g: N[N[:, 0] <= g][-1][1:].tolist(); i = 0; cut = {}
     for a, b in zip(N[:-1], N[1:]):                                         # 数が変わる場面だけ、近くで見る
-        r = int(np.flatnonzero(a[1:] != b[1:])[0]); cut[int(b[0])] = (r, f"{'AB'[r]} を {'＋1' if b[r + 1] > a[r + 1] else '−1'} する", "下から来た宇宙船が、数を表す黄色い静物を" + ("押し上げる" if b[r + 1] > a[r + 1] else "引き下げる"))
+        r = int(np.flatnonzero(a[1:] != b[1:])[0]); cut[int(b[0])] = (r, f"{'AB'[r]} を {'＋1' if b[r + 1] > a[r + 1] else '−1'} する", "下から来た宇宙船が、黄色い静物に順に当たり、1 目盛り" + ("上げる" if b[r + 1] > a[r + 1] else "下げる") + "（途中では形が変わる）")
 
     n, l = next((n, l) for n, l in D["L"].items() if n[0] == "Z"); a = R.ax(l[0]); s = l[0][a]; end = 15 * max([kb for _, _, b, kb, _ in D["kill"] if b == n])      # 止まった合図：Z の列の、最後に消される場所より先を通る宇宙船
     u = F[:, 1:] - np.asarray(l[2]); v = np.delete(u, a, 1); m = ((v >= -3) & (v <= 9)).all(1) & (u[:, a] * s > end + 20); stop = int(F[m][:, 0].min()) if m.any() else 10**9; print("数", N.tolist(), "止まった合図", stop)
@@ -82,8 +82,8 @@ def main(path, rec, out, only=None):
         last = 0
         for g in G.tolist():
             for x in [x for x in cut if last < x <= g]:
-                r, ti, su = cut[x]; w = np.unique(C[(C[:, 1] == r) & (C[:, 0] <= x + 400) & (C[:, 0] > x - 2400)][:, 0])
-                for y in w[::3].tolist():
+                r, ti, su = cut[x]; w = np.unique(C[(C[:, 1] == r) & (C[:, 0] <= x) & (C[:, 0] > x - (800 if "−" in ti else 4000))][:, 0])
+                for y in w[::1 if "−" in ti else 3].tolist():
                     yield (lambda y=y: near(C, r, y, num(y), ti, su)), 1
             last = g; yield (lambda g=g: S.frame(F[F[:, 0] == g][:, 1:], g, num(g), g >= stop)), 1
         yield (lambda: S.frame(F[F[:, 0] == G[-1]][:, 1:], int(G[-1]), num(G[-1]), True)), 60

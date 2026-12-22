@@ -15,7 +15,7 @@ I have been working on the 3D rule **B5/S36** (Bays notation 3,6/5, 26 neighbour
 - the period-20 ship that moves 15 cells every 20 generations
 - a period-48 gun with 58 cells
 - 90-degree collisions in which one ship survives untouched and the other vanishes. A stream of ships from a gun that is crossed by signals a, b, … therefore carries NOR(a, b, …). Because the signal survives, no separate splitter is needed.
-- a 4-cell still life (2×2×1) used as a sliding memory. Its height divided by 15 is the value of the counter. A salvo of 22 ships moves it up by one unit and 2 ships move it down by one unit. A ship crossing at height 0 tests for zero: it is destroyed if the block is there and passes otherwise.
+- a 4-cell still life, (0,0,1), (1,0,1), (0,1,0), (1,1,0), used as a sliding memory. Its height divided by 15 is the value of the counter. A salvo of 22 ships moves it up by one unit and 2 ships move it down by one unit. A ship crossing at height 0 tests for zero: it is destroyed if the block is there and passes otherwise.
 
 The sliding-block idea is not new; it goes back to Conway and was used by Hickerson and Chapman in 2D. What I think is new is having all of these parts in one 3D rule, with a finite starting pattern.
 
