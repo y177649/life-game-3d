@@ -61,6 +61,10 @@ class C:
         for p, w, col in labels:
             q = pr(p); s.d.text(tuple(q), w, font=font(24 * SS), fill=col, anchor="lm")
 
+    def clip(s, box, *a):
+        """箱（左上 x, y、右下 x, y）の中だけに cubes を描く。箱の線は、あとから上に引き直す"""
+        k = s.im.copy(); s.cubes(*a); m = Image.new("L", s.im.size, 0); ImageDraw.Draw(m).rounded_rectangle([v * SS for v in box], 14 * SS, fill=255); s.im = Image.composite(s.im, k, m); s.d = ImageDraw.Draw(s.im); s.r(*box, None, LINE)
+
     def grid(s, x, y, n, m, u, live=(), marks={}, hi=None, col=GREEN):
         """左上 (x, y)、横 n × 縦 m、1 マス u。marks：マス → (字, 色)"""
         s.d.rectangle([x * SS, y * SS, (x + n * u) * SS, (y + m * u) * SS], fill=(255, 255, 255))
@@ -102,9 +106,9 @@ HS = hist([tuple(x) for x in np.argwhere(np.random.default_rng(12).random((40, 1
 def soup(c, a, u, t):
     h = HS[min(int(u * 68), 68)]; c.grid(40, 40, 39, 16, 30, h)
     if u < .2:
-        c.r(270, 200, 930, 360, (255, 255, 255), GREEN, 5); c.t(600, 280, "ライフゲーム", 80, GREEN, f=F2)
+        c.r(295, 200, 955, 360, (255, 255, 255), GREEN, 5); c.t(625, 280, "ライフゲーム", 80, GREEN, f=F2)
     elif u < .5:
-        c.r(340, 220, 860, 350, (255, 255, 255), GREEN, 5); c.t(600, 285, "1970年　ジョン・コンウェイ", 36)
+        c.r(365, 220, 885, 350, (255, 255, 255), GREEN, 5); c.t(625, 285, "1970年　ジョン・コンウェイ", 36)
 
 
 def alive(c, a, u, t):
@@ -112,7 +116,7 @@ def alive(c, a, u, t):
 
 
 def eight(c, a, u, t):
-    k = int(clamp(u * 1.5) * 8.99); c.grid(400, 90, 3, 3, 130, [(1, 1)], {NB[i]: (str(i + 1), ORG) for i in range(k)}); c.t(600, 530, "まわりの 8マスを数える", 38)
+    k = int(clamp(u * 1.5) * 8.99); c.grid(400, 90, 3, 3, 130, [(1, 1)], {NB[i]: (str(i + 1), ORG) for i in range(k)}); c.t(595, 530, "まわりの 8マスを数える", 38)
 
 
 def small(c, y, items):
@@ -121,19 +125,19 @@ def small(c, y, items):
 
 
 def survive(c, a, u, t):
-    c.t(600, 60, "① 生きているマス", 42); small(c, 140, [(2, 1, "まわりに2個\n生き残る", GREEN), (3, 1, "まわりに3個\n生き残る", GREEN)]); c.t(880, 250, "2個か3個で\n生き残る", 44, GREEN, f=F2)
+    c.t(550, 60, "① 生きているマス", 42); small(c, 140, [(2, 1, "まわりに2個\n生き残る", GREEN), (3, 1, "まわりに3個\n生き残る", GREEN)]); c.t(880, 250, "2個か3個で\n生き残る", 44, GREEN, f=F2)
 
 
 def die(c, a, u, t):
-    c.t(600, 60, "① 生きているマス", 42); small(c, 140, [(1, 1, "1個以下\nさびしくて消える", RED), (3, 1, "2個か3個\n生き残る", GREEN), (5, 1, "4個以上\nぎゅうぎゅうで消える", RED)])
+    c.t(528, 60, "① 生きているマス", 42); small(c, 140, [(1, 1, "1個以下\nさびしくて消える", RED), (3, 1, "2個か3個\n生き残る", GREEN), (5, 1, "4個以上\nぎゅうぎゅうで消える", RED)])
 
 
 def birth(c, a, u, t):
-    c.t(600, 60, "② 空いているマス", 42); small(c, 150, [(3, u > .55, "まわりに3個", INK)]); c.arrow(330, 255, 460, 255, GREEN, 9); c.t(720, 250, "ちょうど3個なら\n新しく生まれる", 52, GREEN, f=F2)
+    c.t(509, 60, "② 空いているマス", 42); small(c, 150, [(3, u > .55, "まわりに3個", INK)]); c.arrow(330, 255, 460, 255, GREEN, 9); c.t(720, 250, "ちょうど3個なら\n新しく生まれる", 52, GREEN, f=F2)
 
 
 def rules(c, a, u, t):
-    c.t(600, 60, "ルールは これだけ", 46, f=F2); c.r(110, 120, 1090, 250, (255, 255, 255), GREEN, 5); c.t(600, 185, "生きているマス：まわりが 2個か3個 なら生き残る", 34); c.r(110, 280, 1090, 410, (255, 255, 255), BLUE, 5); c.t(600, 345, "空いているマス：まわりが 3個 なら生まれる", 34); c.t(560, 490, "全部のマスで いっせいに → 1世代", 40, ORG)
+    c.t(600, 60, "ルールは これだけ", 46, f=F2); c.r(110, 120, 1090, 250, (255, 255, 255), GREEN, 5); c.t(600, 185, "生きているマス：まわりが 2個か3個 なら生き残る", 34); c.r(110, 280, 1090, 410, (255, 255, 255), BLUE, 5); c.t(600, 345, "空いているマス：まわりが 3個 なら生まれる", 34); c.t(600, 490, "全部のマスで いっせいに → 1世代", 40, ORG)
 
 
 def cnt(p, live):
@@ -185,7 +189,7 @@ def cube26(c, a, u, t):
     if a and a[0] >= .4:
         g = 1 + .75 * ease((u - .4) * 3); c.cubes(P * g, [GREEN if not p.any() else (170, 205, 240) for p in P], ([.5, .5, .5], az, .45, 62), (430, 300)); c.t(900, 220, "まわりは", 40); c.t(900, 310, "26マス", 84, BLUE, f=F2)
     else:
-        q = P[P[:, 2] == 0]; k = ease(u * 4); c.cubes(q, [GREEN if not p.any() else (170, 205, 240) for p in q], ([.5, .5, .5], az, 1.45 - .95 * k, 90), (600, 300)); c.t(600, 60, "平らな世界から、高さのある世界へ", 40)
+        q = P[P[:, 2] == 0]; k = ease(u * 4); c.cubes(q, [GREEN if not p.any() else (170, 205, 240) for p in q], ([.5, .5, .5], az, 1.45 - .95 * k, 90), (640, 300)); c.t(640, 60, "平らな世界から、高さのある世界へ", 40)
 
 
 def explode(c, a, u, t):
@@ -194,34 +198,35 @@ def explode(c, a, u, t):
 
 
 def rule365(c, a, u, t):
-    c.t(600, 56, "今日のルール（まわり26マスを数える）", 38); c.r(110, 120, 1090, 250, (255, 255, 255), GREEN, 5); c.t(600, 185, "生きているマス：3個か6個 なら生き残る", 38); c.r(110, 290, 1090, 420, (255, 255, 255), BLUE, 5); c.t(600, 355, "空いているマス：5個 なら生まれる", 38); c.t(540, 500, "数えるだけ、は同じ", 36, ORG, f=F2)
+    c.t(600, 56, "今日のルール（まわり26マスを数える）", 38); c.r(110, 120, 1090, 250, (255, 255, 255), GREEN, 5); c.t(600, 185, "生きているマス：3個か6個 なら生き残る", 38); c.r(110, 290, 1090, 420, (255, 255, 255), BLUE, 5); c.t(600, 355, "空いているマス：5個 なら生まれる", 38); c.t(600, 500, "数えるだけ、は同じ", 36, ORG, f=F2)
 
 
 STORY = ["", "雑誌のプログラムを\n書き写して動かす", "3次元にして\n新しい宇宙船をさがす", "先に見つかった形を調べて\nパソコンにさがしてもらう", "宇宙船を撃つ\n「銃」をさがす"]
 
 
 def story(c, a, u, t):
-    k = a[0]; c.t(600, 50, "見つけるまで", 44, GREEN, f=F2)
+    k = a[0]; c.t(575, 50, "見つけるまで", 44, GREEN, f=F2)
     for i in range(1, 5):
         x, y = 80 + (i - 1) % 2 * 510, 105 + (i - 1) // 2 * 215; on = i == k; c.r(x, y, x + 480, y + 190, (255, 255, 255) if i <= k or not k else (246, 240, 224), GREEN if on else LINE, 7 if on else 3); c.o(x + 44, y + 44, 24, GREEN if i <= k else LINE); c.t(x + 44, y + 44, str(i), 28, (255, 255, 255)); c.t(x + 255, y + 100, STORY[i], 30, INK if i <= k else GRAY)
 
 
 def newship(c, a, u, t):
-    c.t(600, 45, "見つかった 新しい宇宙船 4つ", 40, GREEN, f=F2)
+    c.t(545, 45, "見つかった 新しい宇宙船 4つ", 40, GREEN, f=F2); az, el = .7, .45; R = np.array([[-math.sin(az), math.cos(az), 0], [-math.sin(el) * math.cos(az), -math.sin(el) * math.sin(az), math.cos(el)]])
     for i, (r, h) in enumerate(D["new"]):
-        x = h[int(t * 7) % len(h)]; m = np.concatenate(h); c.r(60 + i % 2 * 500, 85 + i // 2 * 240, 530 + i % 2 * 500, 310 + i // 2 * 240, (255, 255, 255), LINE); c.cubes(x, [BLUE, ORG, GREEN, PINK][i], ((m.min(0) + m.max(0)) / 2, .7, .45, min(13, 300 / (np.ptp(m, axis=0).max() + 6))), (295 + i % 2 * 500, 200 + i // 2 * 240))
+        x = h[int(t * 7) % len(h)]; m = np.concatenate(h); q = np.concatenate([m, m + 1]) @ R.T; lo, hi = q.min(0) - 1, q.max(0) + 1; v = np.linalg.lstsq(R, (lo + hi) / 2, rcond=None)[0]      # 動きの全体が枠に収まる大きさと、まん中
+        X, Y = 60 + i % 2 * 500, 85 + i // 2 * 240; c.clip((X, Y, X + 470, Y + 225), x, [BLUE, ORG, GREEN, PINK][i], (v, az, el, min(13, 450 / (hi - lo)[0], 209 / (hi - lo)[1])), (X + 235, Y + 112))
 
 
 def random3d(c, a, u, t):
     c.t(560, 40, "でたらめな形から始めると…", 36)
     for i, h in enumerate(D["random"]):
-        x, y = 60 + i % 3 * 340, 75 + i // 3 * 250; k = min(int(u ** 2 * 60), 59); e = h[k]; e = e[(np.abs(e - 4) < 13).all(1)] if len(e) else e; c.r(x, y, x + 320, y + 235, (255, 255, 255), LINE); c.cubes(e, [BLUE, ORG, GREEN, PINK, YEL, RED][i], ((4, 4, 4), .6, .45, 8), (x + 160, y + 120))
+        x, y = 60 + i % 3 * 340, 75 + i // 3 * 250; k = min(int(u ** 2 * 60), 59); e = h[k]; e = e[(np.abs(e - 4) < 13).all(1)] if len(e) else e; c.r(x, y, x + 320, y + 235, (255, 255, 255), LINE); c.clip((x, y, x + 320, y + 235), e, [BLUE, ORG, GREEN, PINK, YEL, RED][i], ((4, 4, 4), .6, .45, 8), (x + 160, y + 120))
         if not len(h[k]):
             c.t(x + 160, y + 120, "消えた", 34, GRAY)
 
 
 def gun_far(c, a, u, t):
-    e = D["gun_far"][int(t * 14) % 96]; f = np.abs(e[:, 1]) > 14; y = e[:, 1].max(); c.cubes(e, [BLUE if q else (200, 205, 220) for q in f], ((0, 0, 0), .12, .25, 2.3), (600, 250)); c.t(600, 60, "宇宙船を撃ち続ける「銃」" if not a else "212個 → 58個 まで小さくできた", 42, YEL if c.bg != PAPER else INK, f=F2); c.t(600, 420, "まん中が銃。左右へ撃っている", 28, (176, 188, 214))
+    e = D["gun_far"][int(t * 14) % 96]; f = np.abs(e[:, 1]) > 14; y = e[:, 1].max(); c.cubes(e, [BLUE if q else (200, 205, 220) for q in f], ((0, 0, 0), .12, .25, 2.3), (640, 250)); c.t(640, 60, "宇宙船を撃ち続ける「銃」" if not a else "212個 → 58個 まで小さくできた", 42, YEL if c.bg != PAPER else INK, f=F2); c.t(640, 420, "まん中が銃。左右へ撃っている", 28, (176, 188, 214))
 
 
 def gun(c, a, u, t):
@@ -229,7 +234,7 @@ def gun(c, a, u, t):
 
 
 def ship20(c, a, u, t):
-    k = min(int(u * 1.15 * 40), 40); e = D["ship"][k]; g = [((3, 15 * i, -6), (3, 15 * (i + 1), -6), GRAY) for i in range(-1, 4)] + [((3, 15 * i, -7), (3, 15 * i, -4), GRAY) for i in range(4)]; c.cubes(e, (90, 175, 255), ((3, 20, 0), .08, .2, 16), (560, 300), g, [((3, 15 * i - .8, -9), f"{15 * i}", (176, 188, 214)) for i in range(3)]); c.t(560, 60, f"第{k}世代", 44, YEL); c.t(560, 525, "20世代で 15マス進んで、同じ形にもどる", 32)
+    k = min(int(u * 1.15 * 40), 40); e = D["ship"][k]; g = [((3, 15 * i, -6), (3, 15 * (i + 1), -6), GRAY) for i in range(-1, 4)] + [((3, 15 * i, -7), (3, 15 * i, -4), GRAY) for i in range(4)]; c.cubes(e, (90, 175, 255), ((3, 20, 0), .08, .2, 16), (640, 300), g, [((3, 15 * i - .8, -9), f"{15 * i}", (176, 188, 214)) for i in range(3)]); c.t(640, 60, f"第{k}世代", 44, YEL); c.t(640, 525, "20世代で 15マス進んで、同じ形にもどる", 32)
 
 
 # ---- コンピューターの部品
@@ -262,7 +267,7 @@ def not_(c, a, u, t):
 
 
 def nottable(c, a, u, t):
-    c.t(600, 60, "「反対にする」判断", 44, f=F2)
+    c.t(575, 60, "「反対にする」判断", 44, f=F2)
     for i, (x, y) in enumerate([("青が来た", "オレンジは 消える"), ("青が来ない", "オレンジは 通り抜ける")]):
         p = 130 + i * 160; c.r(110, p, 1040, p + 130, (255, 255, 255), LINE); c.t(300, p + 65, x, 40, BLUE); c.arrow(480, p + 65, 580, p + 65, GRAY, 8); c.t(810, p + 65, y, 38, ORG)
 
@@ -303,9 +308,9 @@ def plus(c, a, u, t):
 
 def test(c, n, u):
     e = D[f"test{n}"]; e = e[min(int(u * len(e)), len(e) - 1)]; m = (np.abs(e[:, :2] - [2, 3]) < 3).all(1) & (np.abs(e[:, 2] - 15 * n - 1.5) < 2); m = m if m.sum() == 4 else np.zeros(len(e), bool); az = 1.25; r = np.array([-math.sin(az), math.cos(az), 0]); p = np.array([2, 3, 1.]); g = [(p + [0, 0, 15 * v] - r * 10, p + [0, 0, 15 * v] + r * 10, (90, 102, 136)) for v in (0, 1)]
-    c.cubes(e, [YEL if q else (90, 175, 255) for q in m], ((2, 5, 8), az, .2, 13), (560, 290), g, [(p + [0, 0, 15 * v] + r * 11.5, str(v), YEL if v == n else (150, 160, 190)) for v in (0, 1)]); c.t(600, 55, f"ブロックの高さは {n}", 36, YEL, f=F2)
+    c.cubes(e, [YEL if q else (90, 175, 255) for q in m], ((2, 5, 8), az, .2, 13), (620, 290), g, [(p + [0, 0, 15 * v] + r * 11.5, str(v), YEL if v == n else (150, 160, 190)) for v in (0, 1)]); c.t(640, 55, f"ブロックの高さは {n}", 36, YEL, f=F2)
     if u > .8:
-        c.t(560, 520, "通り抜けた → 0ではない" if n else "ぶつかって消えた → 0だ！", 42, (120, 230, 150) if n else (255, 130, 130))
+        c.t(640, 520, "通り抜けた → 0ではない" if n else "ぶつかって消えた → 0だ！", 42, (120, 230, 150) if n else (255, 130, 130))
 
 
 def test1(c, a, u, t):
@@ -341,29 +346,29 @@ def candy_(c, x, y):
 
 
 def candy(c, a, u, t):
-    k = a[0]; flow(c, {1: int(u * 3.5) % 3 if u < .9 else None, 2: 0, 3: 1, 4: 2, 5: 0}.get(k), end=k >= 5 and (k == 6 or u > .6)); A = 1 if k <= 2 else 0; B = 2 if k >= 5 or k == 4 and u > .7 else 1; dish(c, 270, 400, A, "お皿A", k in (2, 5)); dish(c, 800, 400, B, "お皿B", k == 6)
+    k = a[0]; flow(c, {1: int(u * 3.5) % 3 if u < .9 else None, 2: 0, 3: 1, 4: 2, 5: 0}.get(k), end=k >= 5 and (k == 6 or u > .6)); A = 1 if k <= 2 else 0; B = 2 if k >= 5 or k == 4 and u > .7 else 1; dish(c, 340, 400, A, "お皿A", k in (2, 5)); dish(c, 870, 400, B, "お皿B", k == 6)
     if k == 3:
-        v = ease(u * 1.6); candy_(c, 270 + 265 * v, 395 - 150 * v)
+        v = ease(u * 1.6); candy_(c, 340 + 265 * v, 395 - 150 * v)
     if k == 4 and u <= .7:
-        v = ease(u / .7); candy_(c, 535 + 305 * v, 245 + 150 * v)
+        v = ease(u / .7); candy_(c, 605 + 265 * v, 245 + 150 * v)
     if k in (2, 5) and u > .55:
-        c.t(270, 240, "1個ある！" if k == 2 else "空っぽ！", 38, ORG)
+        c.t(340, 240, "1個ある！" if k == 2 else "空っぽ！", 38, ORG)
     if k == 6:
-        c.t(540, 250, "1 + 1 = 2", 70, GREEN, f=F2)
+        c.t(605, 250, "1 + 1 = 2", 70, GREEN, f=F2)
 
 
 def candy2(c, a, u, t):
-    c.t(600, 60, "数が変わっても、手順は同じ", 44, f=F2)
+    c.t(555, 60, "数が変わっても、手順は同じ", 44, f=F2)
     for i, (x, y) in enumerate([("1 + 1", "1回"), ("2 + 1", "2回"), ("100 + 1", "100回")]):
         p = 130 + i * 130; c.r(110, p, 1000, p + 110, (255, 255, 255), LINE); c.t(320, p + 55, x, 50); c.arrow(520, p + 55, 620, p + 55, GRAY, 8); c.t(800, p + 55, y + " くり返す", 42, ORG)
 
 
 def three(c, a, u, t):
-    c.t(560, 70, "この機械にできること", 44, f=F2)
+    c.t(570, 70, "この機械にできること", 44, f=F2)
     for i, (w, x) in enumerate([("＋1", "1を足す"), ("−1", "1を引く"), ("0？", "0か調べる")]):
         p = 60 + i * 350; c.r(p, 140, p + 320, 380, (255, 255, 255), [GREEN, ORG, BLUE][i], 6); c.t(p + 160, 225, w, 84, [GREEN, ORG, BLUE][i]); c.t(p + 160, 325, x, 34)
     if u > .5:
-        c.t(520, 470, "「足し算」のボタンはない！", 44, RED)
+        c.t(570, 470, "「足し算」のボタンはない！", 44, RED)
 
 
 # ---- 機械の全体
@@ -419,15 +424,15 @@ def zoom(c, a, u, t):
 
 
 def answer(c, a, u, t):
-    k = ease(t * 1.5); c.t(560, 230, "1 + 1 = 2", 60 + 90 * k, GREEN, f=F2); r = np.random.default_rng(3)
+    k = ease(t * 1.5); c.t(640, 230, "1 + 1 = 2", 60 + 90 * k, GREEN, f=F2); r = np.random.default_rng(3)
     for i in range(46):
         x, y, v = r.random(3); p = (y + t * (.12 + .12 * v)) % 1; c.r(x * 1240, p * 600 - 10, x * 1240 + 14, p * 600 + 8, [GREEN, BLUE, ORG, YEL, PINK][i % 5], rad=4)
-    c.t(560, 430, "まわりの数を数えるだけで、計算できた！", 36)
+    c.t(640, 430, "まわりの数を数えるだけで、計算できた！", 36)
 
 
 # ---- まとめ
 def bug(c, a, u, t):
-    k = a[0]; c.t(560, 60, ["本当に正しい？", "最初の設計の まちがい", "いつも「0だ」と答える機械", "全体を動かして 見つかった", "直して、1隻ずつ 確かめた"][k], 46, RED if k in (1, 2) else GREEN if k == 4 else INK, f=F2)
+    k = a[0]; c.t(540, 60, ["本当に正しい？", "最初の設計の まちがい", "いつも「0だ」と答える機械", "全体を動かして 見つかった", "直して、1隻ずつ 確かめた"][k], 46, RED if k in (1, 2) else GREEN if k == 4 else INK, f=F2)
     if k in (1, 2, 3):
         for y, col in ((190, GRAY), (250, BLUE)):
             c.l([(80, y), (1000, y)], LINE, 3)
@@ -439,16 +444,16 @@ def bug(c, a, u, t):
         if k == 2:
             c.t(540, 450, "数が 1 でも 2 でも「0だ」", 42)
     elif k == 0:
-        c.t(560, 300, "？", 260, ORG, f=F2)
+        c.t(540, 300, "？", 260, ORG, f=F2)
     else:
         for i in range(24):
-            x, y = 110 + i % 8 * 115, 160 + i // 8 * 105; c.r(x, y, x + 100, y + 90, (255, 255, 255), LINE); c.o(x + 36, y + 45, 20, BLUE)
+            x, y = 88 + i % 8 * 115, 160 + i // 8 * 105; c.r(x, y, x + 100, y + 90, (255, 255, 255), LINE); c.o(x + 36, y + 45, 20, BLUE)
             if i < u * 30:
                 c.l([(x + 58, y + 46), (x + 70, y + 60), (x + 90, y + 28)], GREEN, 7)
 
 
 def run21(c, a, u, t):
-    s = [(2, 1), (1, 1), (1, 2), (0, 2), (0, 3)]; c.t(540, 60, "2 + 1 も 3 + 2 も 計算できた", 46, GREEN, f=F2); k = min(int(u * 7), 4)
+    s = [(2, 1), (1, 1), (1, 2), (0, 2), (0, 3)]; c.t(555, 60, "2 + 1 も 3 + 2 も 計算できた", 46, GREEN, f=F2); k = min(int(u * 7), 4)
     for i, (x, y) in enumerate(s[:k + 1]):
         p = 50 + i * 210; c.r(p, 170, p + 170, 380, (255, 255, 255), GREEN if i == 4 else LINE, 6 if i == 4 else 3); c.t(p + 85, 230, f"A {x}", 46); c.t(p + 85, 315, f"B {y}", 46, GREEN if i == 4 else INK)
         if i < k:
@@ -458,35 +463,37 @@ def run21(c, a, u, t):
 def mean(c, a, u, t):
     k = a[0]
     if k == 0:
-        c.t(560, 270, "電卓のほうが早い？", 64, f=F2)
+        c.t(550, 270, "電卓のほうが早い？", 64, f=F2)
     elif k == 1:
-        c.t(560, 60, "3つを 組み合わせると…", 44, f=F2)
+        c.t(550, 60, "3つを 組み合わせると…", 44, f=F2)
         for i, w in enumerate(["足す", "引く", "0か調べる"]):
             c.r(70 + i * 330, 130, 370 + i * 330, 240, (255, 255, 255), [GREEN, ORG, BLUE][i], 6); c.t(220 + i * 330, 185, w, 42, [GREEN, ORG, BLUE][i])
-        c.arrow(550, 260, 550, 340, GRAY, 10); c.t(540, 410, "コンピューターにできる計算は\n原理的には 何でもできる", 42, RED, f=F2)
+        c.arrow(550, 260, 550, 340, GRAY, 10); c.t(550, 410, "コンピューターにできる計算は\n原理的には 何でもできる", 42, RED, f=F2)
     elif k == 2:
-        c.t(560, 210, "チューリング完全", 90, RED, f=F2); c.t(560, 340, "平らなライフゲームでは、昔から知られている", 34)
+        c.t(550, 210, "チューリング完全", 90, RED, f=F2); c.t(550, 340, "平らなライフゲームでは、昔から知られている", 34)
     else:
         for i, (w, s) in enumerate([("部品を見つける", 1), ("1 + 1 を動かす", 1), ("証明の文章を書く", 1), ("まちがいがないか確かめる", 0)]):
-            y = 70 + i * 115; c.r(110, y, 960, y + 95, (255, 255, 255), GREEN if s else ORG, 4); c.t(520, y + 47, w, 38); c.t(860, y + 47, "できた" if s else "いまここ", 30, GREEN if s else ORG)
+            y = 70 + i * 115; c.r(125, y, 975, y + 95, (255, 255, 255), GREEN if s else ORG, 4); c.t(535, y + 47, w, 38); c.t(875, y + 47, "できた" if s else "いまここ", 30, GREEN if s else ORG)
 
 
 def sum_(c, a, u, t):
     if a[0] == 0:
-        c.t(560, 200, "ルールは", 48); c.t(560, 310, "まわりの数を 数えるだけ", 70, GREEN, f=F2)
+        c.t(547, 200, "ルールは", 48); c.t(547, 310, "まわりの数を 数えるだけ", 70, GREEN, f=F2)
     else:
         for i, w in enumerate(["数える", "宇宙船と銃", "判断と記憶", "計算！"]):
             x, y = 60 + i * 250, 400 - i * 85; c.r(x, y, x + 225, y + 100, (255, 255, 255), [GREEN, BLUE, ORG, PINK][i], 6); c.t(x + 112, y + 50, w, 36, [GREEN, BLUE, ORG, PINK][i])
 
 
 def title(c, a, u, t):
-    c.t(560, 190, "まわりの数を 数えるだけで", 46); c.t(560, 310, "1 + 1 = 2", 130, GREEN, f=F2); c.t(560, 440, "3次元ライフゲームの コンピューター", 40, BLUE)
+    c.t(640, 190, "まわりの数を 数えるだけで", 46); c.t(640, 310, "1 + 1 = 2", 130, GREEN, f=F2); c.t(640, 440, "3次元ライフゲームの コンピューター", 40, BLUE)
 
 
 def end(c, a, u, t):
-    c.t(560, 180, "ありがとうなのだ！", 84, GREEN, f=F2); c.t(560, 370, "声　VOICEVOX:ずんだもん　VOICEVOX:四国めたん　　立ち絵　坂本アヒル\n曲　フィンランド民謡「イエヴァン・ポルカ」（編曲はこの動画のもの）\n3次元の場面　本物の計算の記録　ルール 3,6/5（B5/S36）", 27, GRAY)
+    c.t(640, 180, "ありがとうなのだ！", 84, GREEN, f=F2); c.t(640, 370, "声　VOICEVOX:ずんだもん　VOICEVOX:四国めたん　　立ち絵　坂本アヒル\n曲　フィンランド民謡「イエヴァン・ポルカ」（編曲はこの動画のもの）\n3次元の場面　本物の計算の記録　ルール 3,6/5（B5/S36）", 27, GRAY)
 
 
+SHIFT = dict(soup=15, alive=95, eight=45, survive=90, die=112, birth=131, rules=40, line3=47, line3_end=47, line3_mid=47, line3_up=47, blink=47, block2=47, word_ship=120, rule365=40, story=65, newship=95, random3d=80,
+             need=40, nottable=65, candy=35, candy2=85, three=70, bug=100, run21=85, mean=90, sum=93)      # 絵のまん中を、枠のまん中（640）に合わせるために右へずらす量
 SPACE = {"gun", "gun_far", "ship20", "not", "still", "lift", "minus", "plus", "test0", "test1", "whole", "whole_c", "zoom"}
 PIC = {k.rstrip("_"): v for k, v in list(globals().items()) if callable(v)}
 
@@ -557,6 +564,8 @@ def frame(T, t, loud):
         c = C(); c.r(0, 170, W * ease(s * 3), 410, GREEN, None, rad=0); c.t(640, 225, f"第 {ch} 章", 34, (235, 255, 225)); c.t(640, 315, x, 74, (255, 255, 255), f=F2)
     else:
         nm, *a = pic; c = C(DARK if nm in SPACE else PAPER); a = tuple(a); PIC[nm](c, a, a[0] + (a[1] - a[0]) * u if len(a) == 2 else u, s)
+        if nm in SHIFT:
+            m = Image.new("RGB", c.im.size, c.bg); m.paste(c.im, (SHIFT[nm] * SS, 0)); c.im = m
     im = back(); im.paste(c.im.resize((PW, PH), Image.LANCZOS), (PX, PY)); g = ImageDraw.Draw(im)
     if n is not None:
         name, col = WHO[who]; g.rounded_rectangle([222, 520, 1058, 706], 22, fill=(255, 255, 255), outline=col, width=5); k = font(24); w = g.textlength(name, font=k); p = 252 if who == "め" else 1028 - w - 36; g.rounded_rectangle([p, 501, p + w + 36, 539], 14, fill=col); g.text((p + 18 + w / 2, 520), name, font=k, fill=(255, 255, 255), anchor="mm")
