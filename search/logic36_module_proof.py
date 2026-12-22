@@ -2,7 +2,8 @@
 どのセルも「列の通り道」か「乱れの箱」の中にあることと、終わりの形が、静物の位置のほかは始めと同じであることを確かめる。
 比べる 2 つの時刻は 48 世代の倍数だけ離す。さらに T では、判定の宇宙船が、数 0 なら 1 隻も通り抜けず、1 以上なら全部通り抜けることと、信号線の宇宙船が 1 隻も欠けないことと、
 判定の宇宙船が続いている間、静物のまわり（横 130 マス以内）が 48 世代ごとにまったく同じ形に戻ること（だから何隻続いても同じ）も確かめる。
-出口（どの列でも、部品の中でいちばん先にある列や箱より先。EXIT）には、その列の無傷の宇宙船しかないことも、4 世代ごとに確かめる。1 世代に 1 マスしか伝わらないので、間の世代でも、出口から 4 マス先では同じことが言える。
+線 EXIT（部品の中でいちばん先にある列や箱より 25 マス以上先）より先には、その列の無傷の宇宙船しかないことも、4 世代ごとに確かめる。1 世代に 1 マスしか伝わらないので、間の世代でも、線から 4 マス先（証明の「出口」）では同じことが言える。
+手前側も同じように見る：入り口の列の線 ENTRY より手前には、入ってくる無傷の宇宙船しかないこと、K の銃の箱より後ろと、L の 2 台の銃の両方の箱より後ろには、後ろ向きの無傷の宇宙船しかないこと。
 静かな状態：信号線と門の列には全部の枠に宇宙船があり、0 の判定の列には 1 隻もない。
 usage: python -X utf8 logic36_module_proof.py DIR 操作(+,-,T) はじめの数"""
 import json
@@ -22,7 +23,8 @@ from logic36_kinds import wait_ac
 
 LATE = int(os.environ.get("LATE", 90))                                                                   # 操作を始める枠。それまでに静かな状態ができあがる
 TAG = "" if LATE % 2 == 0 else "b"
-EXIT = {"T": 82, "A0": 93, "A1": 152, "W0": 1877, "W1": 2157, "W2": 2132, "K": 45}                  # 列の決めた点から、進む向きに測った出口の場所。ほかの列や箱より先にあることは logic36_bounds.py の 9 で確かめる
+EXIT = {"T": 82, "A0": 93, "A1": 152, "W0": 1877, "W1": 2157, "W2": 2132, "K": 45}                  # 列の決めた点から、進む向きに測った線の場所。ほかの列や箱より先にあることは logic36_bounds.py の 9 で確かめる
+ENTRY = {"T": 15, "A0": -36, "A1": -34, "W0": 1812, "W1": 452, "W2": 499}                           # 同じく、入り口の列の手前側の線。ほかの列や箱に近づく所より手前にあることは logic36_bounds.py の 9 で確かめる
 REG = 330                                                                   # 部品のまわり。これより外へ出た宇宙船は、列の通り道の中にあることを確かめてから除く
 
 
@@ -67,7 +69,30 @@ def main(o, op, n0, rec=1, it=IT):
                             left -= y; got.setdefault(nm, set()).add(s)
                     n += len(left)
         return n, got
-    junk, out, nx = 0, {}, 0; seen = {}; look = {}                                                    # 判定の宇宙船は静物の約 150 マス先、信号線の宇宙船は約 600 マス下で見る
+    ref = {d: [frozenset(map(tuple, SH[d].at(k).tolist())) for k in range(P)] for d in SH}; tail = {n: -180 - 56 for n in lines if n[0] == "K"}; tail |= {f"L{l}": 15 * (dk - 75) - 56 for l in (0, 1)}      # 銃の箱は、銃の場所から -51 マスまで。L0 の後ろ向きの宇宙船は、すぐ横の L1 の列とすれちがう間は一時的に乱れるので、L は 2 台の銃の両方より後ろで見る
+
+    def front(e, T):
+        """手前側の線より手前にある、(無傷の宇宙船でないセルの数, 見た宇宙船ののべの数)"""
+        n, got = 0, 0; inside = (np.abs(e[:, :2]) < 290).all(1) & (e[:, 2] > zlo + 60)
+        for nm, (d, t, q) in lines.items():
+            i = R.ax(d); sg = int(np.sum(d)); u = e - q; w = np.delete(u, i, 1); k = u[:, i] * sg; lim = ENTRY.get(nm, tail.get(nm)); m = (w >= -2).all(1) & (w <= 7).all(1) & (k < lim + 25); a = m & inside & (k < lim)
+            if a.any():
+                c = set(map(tuple, e[m].tolist())); left = set(map(tuple, e[a].tolist())); q = [int(x) for x in q]
+                if nm not in ENTRY and nm not in rear:                      # 後ろ向きの宇宙船の時刻：はじめの 1 回だけ、20 通りの形を合わせて探す。銃は 48 世代ごとに撃つので、あとは時刻から場所が決まる
+                    v = tuple(-int(x) for x in d); o0 = [0 if h == i else q[h] for h in range(3)]
+                    for x in sorted(c, key=lambda x: x[i]):
+                        for h, y in enumerate(ref[v]):
+                            z = list(o0); z[i] = x[i] - min(p[i] for p in y); y = {(p[0] + z[0], p[1] + z[1], p[2] + z[2]) for p in y}
+                            if nm not in rear and x in y and y <= c:
+                                rear[nm] = (v, T - h, z)                    # 時刻 T - h に、形 0 で z にいる
+                D1, t1, q1 = rear.get(nm, (d, t, q)); g1 = int(np.sum(D1)); r = (e[a][:, i] - q1[i]) * g1
+                Y = [set(map(tuple, (SH[D1].at(T - t1 - GP * s) + q1).tolist())) for s in range(int((T - t1 - (r.max() + 30) / .75) // GP), int((T - t1 - (r.min() - 30) / .75) // GP) + 2)]
+                for y in Y:
+                    if y <= c and y & left:
+                        left -= y; got += 1
+                n += len(left)
+        return n, got
+    rear = {}; fj = fn = 0; junk, out, nx = 0, {}, 0; seen = {}; look = {}                                                    # 判定の宇宙船は静物の約 150 マス先、信号線の宇宙船は約 600 マス下で見る
     if op == "T":
         for nm, sl, dt in [("T", range(LATE, LATE + 12), 200)] + [(w, range(LATE - 25, LATE + 25), 800) for w in ("W0", "W1", "W2")]:
             for s in sl:
@@ -87,7 +112,7 @@ def main(o, op, n0, rec=1, it=IT):
         if T in mid:
             snap.append(set(map(tuple, e[(np.abs(e[:, :2]) < 130).all(1) & (e[:, 2] > zlo + 60)].tolist())))
         if T >= quiet and T % 4 == 0:
-            x, g = exits(e, T); junk += x; nx += 1; [out.setdefault(k, set()).update(v) for k, v in g.items()]
+            x, g = front(e, T); fj += x; fn += g; x, g = exits(e, T); junk += x; nx += 1; [out.setdefault(k, set()).update(v) for k, v in g.items()]
         if len(c):
             sp = np.unique(np.concatenate([sp, ((c[:, 0] + 1024) << 32) | ((c[:, 1] + 1024) << 20) | (c[:, 2] + 8192)]))
         if T % 40 == 0:
@@ -100,7 +125,7 @@ def main(o, op, n0, rec=1, it=IT):
             print(op, n0, "時刻", T, "/", end, "セル", len(e), "乱れの場所", len(sp), round(time.time() - t0), flush=True)
     if op == "T":
         got = {k: (sum(v), len(v)) for k, v in seen.items()}; ok = got["T"] == (12 if n0 else 0, 12) and all(a == b for k, (a, b) in got.items() if k != "T"); print("通り抜けた数", n0, got, "★ 合格" if ok else "不合格", flush=True)
-    ok = not junk and nx > 0 and (op != "T" or n0 > 0 or "T" not in out); print("出口より先の、無傷の宇宙船でないセル", junk, "（調べた時刻", nx, "回）、出口を通った宇宙船", {k: len(v) for k, v in sorted(out.items())}, "★ 出口は無傷だけ" if ok else "不合格", flush=True)
+    ok = not junk and nx > 0 and (op != "T" or n0 > 0 or "T" not in out); print("出口より先の、無傷の宇宙船でないセル", junk, "（調べた時刻", nx, "回）、出口を通った宇宙船", {k: len(v) for k, v in sorted(out.items())}, "★ 出口は無傷だけ" if ok else "不合格", flush=True); print("手前側の、無傷の宇宙船でないセル", fj, "、見た宇宙船（のべ）", fn, "★ 手前側も無傷だけ" if not fj and fn else "不合格", flush=True)
     if snap:
         x = [len(snap[0] ^ y) for y in snap[1:]]; print("判定が続く間、48 世代ごとの違い", n0, "セル", len(snap[0]), x, "★ 同じ形に戻る" if len(x) == 2 and not any(x) else "不合格", flush=True)
     c = np.stack([(sp >> 32) - 1024, ((sp >> 20) & 4095) - 1024, (sp & ((1 << 20) - 1)) - 8192], 1); np.save(os.path.join(o, f"module_splash_{op}{n0}{TAG}.npy"), c)

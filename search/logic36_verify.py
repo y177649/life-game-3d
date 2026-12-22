@@ -123,7 +123,7 @@ def main(mode):
         prog("銃", ["logic36_gun_boxes.py", W], ["合格 48 / 48"]); note("銃の箱が、保存した値と同じ", json.load(open(g)) == old); prog("衝突", ["logic36_kinds.py", W], ["終わり 731 合格 730"], {"KINDS_OUT": f"{OUT}/kinds_long.json"}); a, b = (json.load(open(x)) for x in ("runs/logic_3-6-5_kinds.json", f"{OUT}/kinds_long.json")); note("衝突の合否と箱が、保存した値と同じ", a["result"] == b["result"] and a["kinds"] == b["kinds"])
         prog("消える時刻", ["logic36_kill_time.py", W], ["調べた種類 730", "★ 合格"])
         for op, n in (("+", 0), ("-", 1), ("T", 0), ("T", 1), ("T", 2)):
-            prog(f"カウンター {op}{n}", ["logic36_module_proof.py", W, op, str(n)], ["★ 静かな状態に戻った", "★ 出口は無傷だけ", "静物 True", "位相が 48 世代ずれた静かな状態との違い 0 ★ 一致"] + (["★ 合格", "★ 同じ形に戻る"] if op == "T" else []))
+            prog(f"カウンター {op}{n}", ["logic36_module_proof.py", W, op, str(n)], ["★ 静かな状態に戻った", "★ 出口は無傷だけ", "★ 手前側も無傷だけ", "静物 True", "位相が 48 世代ずれた静かな状態との違い 0 ★ 一致"] + (["★ 合格", "★ 同じ形に戻る"] if op == "T" else []))
             x, y = (np.unique(np.load(f"{q}/module_splash_{op}{n}.npy"), axis=0) for q in (DIR, W)); note(f"カウンター {op}{n} の乱れの場所が、保存した値と同じ", np.array_equal(x, y))
         prog("はじめの形のマス単位の比較", ["logic36_start_check.py", W, LAYOUTS["addmachine_layout"], "1,1", "1008"], ["★ 合格"])
         prog("丸ごと 1+1", ["logic36_whole.py", W, LAYOUTS["addmachine_layout"], "1,1", "5", f"{OUT}/run.json"], ["★ 数 [0, 1]", "★ 数 [0, 2]"])
