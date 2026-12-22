@@ -55,6 +55,12 @@ def part_of(n):
     return n.split(".")[0] in ("T", "A0", "A1", "W0", "W1", "W2") or n[0] in "LK"
 
 
+def only_checked(path="runs/logic_3-6-5_kinds.json"):
+    """logic36_kinds.py で不合格だった衝突の種類を、配線に使わないようにする"""
+    if os.path.exists(path):
+        d = json.load(open(path)); ng = {json.dumps(d["kinds"][int(i)]) for i, v in d["result"].items() if not v[0]}; R.TYPES = [r for r in R.TYPES if json.dumps(list(r)) not in ng]; R.CACHE.clear(); R.RES.clear()
+
+
 class Net:
     def __init__(self, N, rng):
         self.N, self.rng, self.L, self.o, self.kill, self.ev = N, rng, {}, {}, [], {}; self.nb = {}
@@ -175,7 +181,7 @@ STAGE = {"U": 0, "NOP": 1, "R": 2, "NC": 3, "NSEL": 4, "V": 6, "Z": 6}      # �
 
 
 def compile_(o, prog, N, seed, span=1500):
-    rng = np.random.default_rng(seed); net = Net(N, rng); L, inp, own, pat = module(o); regs = sorted({i[1] for i in prog}); ins = ["A0", "A1", "W0", "W1", "W2"]
+    rng = np.random.default_rng(seed); net = Net(N, rng); L, inp, own, pat = module(o); only_checked(); regs = sorted({i[1] for i in prog}); ins = ["A0", "A1", "W0", "W1", "W2"]
     net.pat, net.regs, net.prog, net.base = pat, regs, prog, {}; net.cache = net.arrays()
     for r in regs:                                                          # カウンターの部品（中の間隔は、部品ごとの計算で確かめてある）
         for _ in range(1000):

@@ -100,7 +100,7 @@ life-game-3d/
 | `ship_info.py`、`escapes.py`、`analyze.py`、`bench.py` | 宇宙船の情報、出ていった形の集計、結果の分析、速さの比較 |
 | `make_video.py`、`make_video.ps1` | 動画を作る |
 
-### 論理回路（`logic36_*.py`、50 個）
+### 論理回路（`logic36_*.py`、52 個）
 チューリング完全を目指す、3,6/5 の論理回路の部品です。
 | まとまり | ファイル |
 |---|---|
@@ -113,7 +113,7 @@ life-game-3d/
 | ±1 の部品（今の中心） | `logic36_shiftlib.py`、`logic36_minlines.py`、`logic36_minclass.py`、`logic36_module.py`（宇宙船を直接置いた ±1）、`logic36_module2.py`（本物の銃 2 台での ±1、計算中） |
 | 0 の判定と ±1 をつなぐ設計の検査 | `logic36_design.py`（設計は [DESIGN_COUNTER.md](DESIGN_COUNTER.md)） |
 | ずらす列を信号線 3 本で開閉する ±1 | `logic36_module3.py`（置き方は `runs/logic_3-6-5_module3.json`、元データは `runs/logic_3-6-5_module_words.json` と `runs/logic_3-6-5_shiftlib.json`、テストは `tests/test_logic36_module3.py`） |
-| カウンター機械（今の中心） | `logic36_zero.py`（±1 と 0 の判定）、`logic36_compile.py`（命令表から配線を作る）、`logic36_logic.py`（配線を論理として動かす）、`logic36_kinds.py`（衝突 731 種類の検査）、`logic36_module_proof.py`（部品の乱れの範囲）、`logic36_layout_proof.py`（配置の間隔の検査）、`logic36_reach.py`（配線の補題） |
+| カウンター機械（今の中心） | `logic36_zero.py`（±1 と 0 の判定）、`logic36_compile.py`（命令表から配線を作る）、`logic36_logic.py`（配線を論理として動かす）、`logic36_kinds.py`（衝突 731 種類の検査）、`logic36_module_proof.py`（部品の乱れの範囲）、`logic36_layout_proof.py`（配置の間隔の検査）、`logic36_reach.py`（配線の補題）、`logic36_gun_boxes.py`（銃の検査）、`logic36_flight.py`（数が大きい場合）。証明の文書は [PROOF_TURING.md](PROOF_TURING.md) |
 
 ### 自動の計算
 | ファイル | 中身 |

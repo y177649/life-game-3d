@@ -28,13 +28,17 @@ def main(o, op, n0, rec=1, it=0):
         t, q = L.lane[l]; K.append(R.place((M.Z, t + P * (kz + dk) - T0, q + V(0, 0, 15 * (kz + dk))), 0)[0])
     for h, (d, a, p) in L.X.items():
         K.append(R.place((d, a - P * 12 - T0, p - 15 * 12 * V(*d)), 0)[0])
-    end = max(T1, 48 * 80 + 600) if f else 48 * 12 + 900; end += 20 * n0; end += -(end - T0) % GP; S = []     # 終わりは始めと同じ位相
+    S, first, last = [], 10**9, 0
     for nm, (d, t, q) in inp.items():
         i = R.ax(d); gap = set(pat[op][nm]) if f and nm != "T" else set(); far = {"T": 160, "A0": 160, "A1": 160}.get(nm, 60 + abs(int(q[i])))
-        for s in range((T0 - t) // GP - 80, (end - t) // GP + 10):
+        g = gap if nm != "T" else set() if f else set(range(12))
+        if g:                                                               # この入り口で、静かな状態と違う枠が入る時刻の初めと終わり
+            first = min(first, int(t + GP * min(g) - far / .75)); last = max(last, int(t + GP * max(g)))
+        for s in range((T0 - t) // GP - 80, 260):
             if (nm == "T" and (f or not 0 <= s < 12)) or (nm != "T" and s in gap):
                 continue
             S.append((d, t + GP * s, q, int(t + GP * s - far / .75)))        # 入り口の列の、部品の手前から入れる
+    end = last + 1500 + 20 * n0; quiet = first - 8 - (first - 8 - end) % GP; before = None      # quiet：違う枠が 1 つも入っていない最後の時刻（終わりと同じ位相）
     S.sort(key=lambda x: x[3]); e = np.concatenate(K + [B + [0, 0, 15 * n0]]); T, i = T0, 0; box = []; sp = np.zeros(0, np.int64); ref = None; bad = 0
     ax = np.array([R.ax(l[0]) for l in lines.values()]); Q = np.array([l[2] for l in lines.values()])
     def off(c):                                                             # どの列の通り道（基準位置から -2〜+7）にも入らないセル
@@ -55,10 +59,15 @@ def main(o, op, n0, rec=1, it=0):
             sp = np.unique(np.concatenate([sp, ((c[:, 0] + 1024) << 32) | ((c[:, 1] + 1024) << 20) | (c[:, 2] + 8192)]))
         if T % 40 == 0:
             e = M2.far_drop(e, zlo, REG); wait_ac()                          # 電源が外れている間は待つ
+        if T == quiet:
+            before = e.copy()
         if T % 1000 == 0:
             print(op, n0, "時刻", T, "/", end, "セル", len(e), "乱れの場所", len(sp), round(time.time() - t0), flush=True)
     c = np.stack([(sp >> 32) - 1024, ((sp >> 20) & 4095) - 1024, (sp & ((1 << 20) - 1)) - 8192], 1); np.save(os.path.join(o, f"module_splash_{op}{n0}.npy"), c)
-    np.save(os.path.join(o, f"module_end_{op}{n0}.npy"), e); print(op, n0, "終わり", len(e), "世代", T - T0, "静物", M2.same(e[(np.abs(e[:, :2] - [0, 5]).max(1) < 45) & (e[:, 2] > -100)], B + [0, 0, 15 * (n0 + f)]), round(time.time() - t0), "秒", flush=True)
+    np.save(os.path.join(o, f"module_end_{op}{n0}.npy"), e); cut = lambda x: x[(np.abs(x[:, :2]) < 290).all(1) & (x[:, 2] > zlo + 60)]; st = lambda x, n: set(map(tuple, cut(x).tolist())) - set(map(tuple, (B + [0, 0, 15 * n]).tolist()))
+    assert st(before, n0) | set(map(tuple, (B + [0, 0, 15 * n0]).tolist())) == set(map(tuple, cut(before).tolist())), "操作の前に静物がない"
+    df = np.array(sorted(st(before, n0) ^ st(e, n0 + f))); print("静かな時刻", quiet, "終わり", end, "静物のほかの違い", len(df), "★ 静かな状態に戻った" if not len(df) else (df.min(0).tolist(), df.max(0).tolist()))
+    print(op, n0, "終わり", len(e), "世代", T - T0, "静物", M2.same(e[(np.abs(e[:, :2] - [0, 5]).max(1) < 45) & (e[:, 2] > -100)], B + [0, 0, 15 * (n0 + f)]), round(time.time() - t0), "秒", flush=True)
 
 
 if __name__ == "__main__":
