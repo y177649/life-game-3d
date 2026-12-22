@@ -271,11 +271,11 @@ def still(c, a, u, t):
     c.cubes(BLOCK, YEL, ((1, 1, 1), .5 + t * .25, .4, 90), (430, 300)); c.t(850, 260, "4マスだけの\n動かないブロック", 42, YEL, f=F2)
 
 
-def ruler(c, n, cells, cols, az=.4, sc=10.2, at=(470, 292)):
+def ruler(c, n, cells, cols, az=.4, sc=15.5, at=(440, 300)):
     r = np.array([-math.sin(az), math.cos(az), 0]); g, l = [], []
-    for v in range(4):
+    for v in range(3):
         p = np.array([1, 1, 15 * v + .5]); g.append((p - r * 9, p + r * 9, (110, 122, 156))); l.append((p + r * 11, str(v), YEL if v == n else (150, 160, 190)))
-    c.cubes(cells, cols, ((1, 1, 22), az, .16, sc), at, g, l)
+    c.cubes(cells, cols, ((1, 1, 14), az, .16, sc), at, g, l)
 
 
 def lift(c, a, u, t):
@@ -290,7 +290,7 @@ def paint(c, n):
 
 
 def close(c, key, u, full, n0, n1):
-    h = D[key]; i = min(int(u * 1.08 * len(h)), len(h) - 1); g, k, x = h[i]; x = x[x[:, 2] > -34]; end = u > .93; n = n1 if end else n0; ruler(c, n if end or k == 0 else -1, x, paint(x, n)); c.t(860, 130, "1を引く" if key == "minus" else "1を足す", 48, ORG, f=F2); c.t(860, 230, f"{k} / {full} 隻目", 44); c.t(860, 330, f"{n0} → {n1}" if end else f"{n0} → ？", 60, YEL)
+    h = D[key]; i = min(int(u * 1.08 * len(h)), len(h) - 1); g, k, x = h[i]; x = x[x[:, 2] > -34]; col = paint(x, n1); end = u > .93 or k == full and YEL in col; n = n1 if end else n0; ruler(c, n if end or k == 0 else -1, x, paint(x, n)); c.t(860, 130, "1を引く" if key == "minus" else "1を足す", 48, ORG, f=F2); c.t(860, 230, f"{k} / {full} 隻目", 44); c.t(860, 330, f"{n0} → {n1}" if end else f"{n0} → ？", 60, YEL)
 
 
 def minus(c, a, u, t):
@@ -303,7 +303,7 @@ def plus(c, a, u, t):
 
 def test(c, n, u):
     e = D[f"test{n}"]; e = e[min(int(u * len(e)), len(e) - 1)]; m = (np.abs(e[:, :2] - [2, 3]) < 3).all(1) & (np.abs(e[:, 2] - 15 * n - 1.5) < 2); m = m if m.sum() == 4 else np.zeros(len(e), bool); az = 1.25; r = np.array([-math.sin(az), math.cos(az), 0]); p = np.array([2, 3, 1.]); g = [(p + [0, 0, 15 * v] - r * 10, p + [0, 0, 15 * v] + r * 10, (90, 102, 136)) for v in (0, 1)]
-    c.cubes(e, [YEL if q else (90, 175, 255) for q in m], ((2, 5, 8), az, .2, 8.6), (560, 280), g, [(p + [0, 0, 15 * v] + r * 11.5, str(v), YEL if v == n else (150, 160, 190)) for v in (0, 1)]); c.t(600, 55, f"ブロックの高さは {n}", 36, YEL, f=F2)
+    c.cubes(e, [YEL if q else (90, 175, 255) for q in m], ((2, 5, 8), az, .2, 13), (560, 290), g, [(p + [0, 0, 15 * v] + r * 11.5, str(v), YEL if v == n else (150, 160, 190)) for v in (0, 1)]); c.t(600, 55, f"ブロックの高さは {n}", 36, YEL, f=F2)
     if u > .8:
         c.t(560, 520, "通り抜けた → 0ではない" if n else "ぶつかって消えた → 0だ！", 42, (120, 230, 150) if n else (255, 130, 130))
 
@@ -448,7 +448,7 @@ def bug(c, a, u, t):
 
 
 def run21(c, a, u, t):
-    s = [(2, 1), (1, 1), (1, 2), (0, 2), (0, 3)]; c.t(540, 60, "2 + 1 も 計算できた", 46, GREEN, f=F2); k = min(int(u * 7), 4)
+    s = [(2, 1), (1, 1), (1, 2), (0, 2), (0, 3)]; c.t(540, 60, "2 + 1 も 3 + 2 も 計算できた", 46, GREEN, f=F2); k = min(int(u * 7), 4)
     for i, (x, y) in enumerate(s[:k + 1]):
         p = 50 + i * 210; c.r(p, 170, p + 170, 380, (255, 255, 255), GREEN if i == 4 else LINE, 6 if i == 4 else 3); c.t(p + 85, 230, f"A {x}", 46); c.t(p + 85, 315, f"B {y}", 46, GREEN if i == 4 else INK)
         if i < k:
