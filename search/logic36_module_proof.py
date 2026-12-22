@@ -17,6 +17,7 @@ from logic36_circuit import SH, V
 from logic36_compile import module
 from logic36_kinds import wait_ac
 
+LATE = 90                                                                   # 操作を始める枠。それまでに静かな状態ができあがる
 REG = 330                                                                   # 部品のまわり。これより外へ出た宇宙船は、列の通り道の中にあることを確かめてから除く
 
 
@@ -30,12 +31,12 @@ def main(o, op, n0, rec=1, it=0):
         K.append(R.place((d, a - P * 12 - T0, p - 15 * 12 * V(*d)), 0)[0])
     S, first, last = [], 10**9, 0
     for nm, (d, t, q) in inp.items():
-        i = R.ax(d); gap = set(pat[op][nm]) if f and nm != "T" else set(); far = {"T": 160, "A0": 160, "A1": 160}.get(nm, 60 + abs(int(q[i])))
-        g = gap if nm != "T" else set() if f else set(range(12))
+        i = R.ax(d); gap = {x + LATE for x in pat[op][nm]} if f and nm != "T" else set(); far = {"T": 160, "A0": 160, "A1": 160}.get(nm, 60 + abs(int(q[i])))
+        g = gap if nm != "T" else set() if f else set(range(LATE, LATE + 12))
         if g:                                                               # この入り口で、静かな状態と違う枠が入る時刻の初めと終わり
             first = min(first, int(t + GP * min(g) - far / .75)); last = max(last, int(t + GP * max(g)))
-        for s in range((T0 - t) // GP - 80, 260):
-            if (nm == "T" and (f or not 0 <= s < 12)) or (nm != "T" and s in gap):
+        for s in range((T0 - t) // GP - 80, LATE + 260):
+            if (nm == "T" and (f or not LATE <= s < LATE + 12)) or (nm != "T" and s in gap):
                 continue
             S.append((d, t + GP * s, q, int(t + GP * s - far / .75)))        # 入り口の列の、部品の手前から入れる
     end = last + 1500 + 20 * n0; quiet = first - 8 - (first - 8 - end) % GP; before = None      # quiet：違う枠が 1 つも入っていない最後の時刻（終わりと同じ位相）
