@@ -52,11 +52,11 @@ class Lay:
         return o[::-1]
 
     def ships(self, ops, s0, N, gap):
-        """ops を N 枠ずつのコマで行うときの、線ごとの宇宙船 [(枠, 級か None（いけにえ）)] と、最後の到着の時刻"""
+        """ops（+1、-1、0 は何もしない）を N 枠ずつのコマで行うときの、線ごとの宇宙船 [(枠, 級か None（いけにえ）)] と、最後の到着の時刻"""
         A = {0: [], 1: []}; T = 0
         for i, o in enumerate(ops):
             last = -1e9; b = s0 + N * i
-            for l, c in self.D["plus" if o > 0 else "minus"]:
+            for l, c in self.D["plus" if o > 0 else "minus"] if o else []:
                 t, q = self.ln[l, c]; s = b; used = {x[0] for x in A[l]}; four = any(self.tr[l][v][1] == 4 for v in self.path(l, c)); arr = lambda s: t + 48 * s - q[2] * 4 / 3
                 while arr(s) < last + gap or s in used or (four and s + 1 in used):
                     s += 1
