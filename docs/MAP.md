@@ -8,6 +8,7 @@
 |---|---|
 | 今どうなっているか、次に何をするか | [docs/STATUS.md](STATUS.md) |
 | これまでに何を調べ、何がわかったか（経緯） | [docs/RESEARCH_LOG.md](RESEARCH_LOG.md)（節ごとに日付つき。44 節：周期 80 の銃と ±1、45 節：自動の計算） |
+| 3,6/5 のチューリング完全性の証明 | [docs/PROOF_TURING.md](PROOF_TURING.md)（正本）、[docs/PAPER_DRAFT.md](PAPER_DRAFT.md)（日本語の論文の下書き。図は `docs/paper_fig/`、`search/logic36_paper_figs.py` で作り直せる） |
 | 研究の概要（論文の形の説明） | [README.ja.md](../README.ja.md)（日本語）、[README.md](../README.md)（英語） |
 | 見つけた形を 3D で動かして見る | `viewer/found/` の各ファイルを実行（1 つずつ）、または `python viewer/view_found.py`（一覧から選ぶ） |
 | 見つけた宇宙船 | [search/ships/](../search/ships/)、[search/README.md](../search/README.md) の「見つけた宇宙船」 |
@@ -100,7 +101,7 @@ life-game-3d/
 | `ship_info.py`、`escapes.py`、`analyze.py`、`bench.py` | 宇宙船の情報、出ていった形の集計、結果の分析、速さの比較 |
 | `make_video.py`、`make_video.ps1` | 動画を作る |
 
-### 論理回路（`logic36_*.py`、60 個）
+### 論理回路（`logic36_*.py`、61 個）
 チューリング完全を目指す、3,6/5 の論理回路の部品です。
 | まとまり | ファイル |
 |---|---|

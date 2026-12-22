@@ -10,7 +10,7 @@ from scipy.spatial import cKDTree
 from logic36_module import run
 
 N = 4                                                                       # 1 回に進める世代
-CELL = 640                                                                  # CELL：近い組を探す升目の大きさ（塊の大きさ + 2n 以上）
+CELL = 72                                                                   # 近い組を探す升目の大きさ。塊の大きさ + 2n がこれより大きい塊は、ほかの全部と直接比べる
 
 
 @nb.njit(cache=True)
@@ -19,20 +19,38 @@ def pairs(pos, size, w):
     m = len(pos); H = 1
     while H < 2 * m + 16:
         H *= 2
-    head = np.full(H, -1, np.int64); nxt = np.full(m, -1, np.int64); out = np.empty((4 * m + 16, 2), np.int64); k = 0; C = CELL
+    head = np.full(H, -1, np.int64); nxt = np.full(m, -1, np.int64); out = np.empty((4 * m + 16, 2), np.int64); k = 0; C = CELL; big = np.empty(m, np.bool_); g3 = np.empty((m, 3), np.int64)
+    for i in range(m):
+        big[i] = max(size[i, 0], size[i, 1], size[i, 2]) + w > C
+        for d in range(3):
+            g3[i, d] = pos[i, d] // C
     h = lambda x, y, z: ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & (H - 1)
-    for i in range(m):                                                      # 角の升目が隣（27 升）にあるものだけが、近い組になりうる
-        a, b, c = pos[i, 0] // C, pos[i, 1] // C, pos[i, 2] // C
+    for i in range(m):
+        if big[i]:                                                          # 大きい塊：小さい塊の全部と、番号が前の大きい塊
+            for j in range(m):
+                if big[j] and j >= i:
+                    continue
+                ok = True
+                for d in range(3):
+                    if pos[i, d] - pos[j, d] - size[j, d] > w or pos[j, d] - pos[i, d] - size[i, d] > w:
+                        ok = False; break
+                if ok:
+                    if k == len(out):
+                        out = np.concatenate((out, np.empty_like(out)))
+                    out[k, 0] = i; out[k, 1] = j; k += 1
+            continue
+        a, b, c = g3[i]                                                     # 小さい塊どうし：角の升目が隣（27 升）にあるものだけが、近い組になりうる
         for x in range(a - 1, a + 2):
             for y in range(b - 1, b + 2):
                 for z in range(c - 1, c + 2):
                     j = head[h(x, y, z)]
                     while j >= 0:
-                        if pos[j, 0] // C == x and pos[j, 1] // C == y and pos[j, 2] // C == z:
-                            g = -10**9
+                        if g3[j, 0] == x and g3[j, 1] == y and g3[j, 2] == z:
+                            ok = True
                             for d in range(3):
-                                g = max(g, pos[i, d] - pos[j, d] - size[j, d], pos[j, d] - pos[i, d] - size[i, d])
-                            if g <= w:
+                                if pos[i, d] - pos[j, d] - size[j, d] > w or pos[j, d] - pos[i, d] - size[i, d] > w:
+                                    ok = False; break
+                            if ok:
                                 if k == len(out):
                                     out = np.concatenate((out, np.empty_like(out)))
                                 out[k, 0] = i; out[k, 1] = j; k += 1
@@ -72,8 +90,6 @@ class Board:
     def near(self):
         """箱のすき間が 2n マス以下の組"""
         s = self.size[self.id]
-        if len(s) and s.max() + 2 * self.n > CELL:
-            raise RuntimeError(f"大きすぎる塊 {s.max(0)}")
         pr = pairs(self.pos, s, 2 * self.n)                                 # 箱が近い組のうち、セルどうしも 2n マス以内のものだけ（すき間 2n マス = 座標の差 2n + 1 まで）
         if not len(pr):
             return pr
@@ -91,12 +107,13 @@ class Board:
         if len(pr):
             solo[pr.ravel()] = False; u = np.flatnonzero(~solo); ix = np.full(m, -1); ix[u] = np.arange(len(u)); k, lab = connected_components(coo_matrix((np.ones(len(pr)), (ix[pr[:, 0]], ix[pr[:, 1]])), shape=(len(u),) * 2), directed=False)
             i, p = self.id[u], self.pos[u]; o = np.lexsort((p[:, 2], p[:, 1], p[:, 0], i, lab)); u, lab, i, p = u[o], lab[o], i[o], p[o]; b = np.r_[0, np.flatnonzero(np.diff(lab)) + 1, len(u)]; q = p[b[:-1]]; rel = np.c_[i, p - np.repeat(q, np.diff(b), 0)]
+            got = []; b = b.tolist()
             for j in range(len(b) - 1):
                 r = rel[b[j]:b[j + 1]]; key = r.tobytes(); v = self.group.get(key)
                 if v is None:
                     v = self.group[key] = np.array(self.split(run(np.concatenate([self.shape[x[0]] + x[1:] for x in r]), self.n, 10**7)), np.int64).reshape(-1, 4)
-                if len(v):
-                    add.append(v + np.r_[0, q[j]])
+                got.append(v)
+            v = np.concatenate(got); v[:, 1:] += np.repeat(q, [len(x) for x in got], 0); add.append(v)
         i, p = self.id[solo], self.pos[solo]; new = np.unique(i[self.nn[i] < 0])
         for x in new:
             self.next[x] = self.split(run(self.shape[x], self.n, 10**7))
