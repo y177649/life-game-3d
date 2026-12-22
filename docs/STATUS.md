@@ -44,7 +44,7 @@
 7. ~~先行研究の確認~~ 済み（RESEARCH_LOG 56 節）。フォーラム、Winning Ways 25 章、Adamatzky 編 2010 は未確認。
 8. ~~英語の要約~~ 書いた（[SUMMARY_EN.md](SUMMARY_EN.md)、未投稿）。2+1、3+2、0+2 の結果も入れた。
 
-9. **はじめての人向けの解説動画**（めたんとずんだもんの会話、約 15 分半）：立ち絵が決まり、書き出し中（`search/results/video/explain_1plus1.mp4`、git の外。`search/explain_*.py`）。
+9. **はじめての人向けの解説動画**（めたんとずんだもんの会話、15 分 34 秒）：できた（`search/results/video/explain_1plus1.mp4` 92 MB と、スマホ用の `explain_1plus1_phone.mp4` 26 MB。どちらも git の外。作り方は `search/explain_*.py`）。ユーザーの感想を待って直す。
 
 **ユーザーの判断待ち**：PR のマージ（11 → 12 の順）、フォーラムへの投稿、解説動画の公開。
 
