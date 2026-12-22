@@ -491,15 +491,6 @@ SPACE = {"gun", "gun_far", "ship20", "not", "still", "lift", "minus", "plus", "t
 PIC = {k.rstrip("_"): v for k, v in list(globals().items()) if callable(v)}
 
 
-def song(c, a, u, t):
-    b = t / BEAT; c.t(640, 170, "まわりの数を 数えるだけで", 48); c.t(640, 300 - 16 * abs(math.sin(math.pi * b)), "1 + 1 = 2", 140, GREEN, f=F2); c.t(640, 440, "3次元ライフゲームの コンピューター", 42, BLUE)
-    for i in range(12):
-        x, y = 60 + i * 106, 60 + (i * 197) % 440; c.t(x if abs(x - 640) > 420 or y < 90 or y > 500 else x * 0 + (40 if i % 2 else 1240), y + 14 * math.sin(math.pi * b + i), "♪", 54, [GREEN, PINK, BLUE, ORG][(i + int(b)) % 4])
-
-
-PIC["song"] = song
-
-
 # ---- 登場人物（坂本アヒルさんの立ち絵素材。explain_art.py が書き出した絵を使う。git には入れない）
 ART = "C:/Users/17764/tools/ahiru_sozai/png/"; CH = 345                     # CH：画面に出す高さ
 POSES = {"ず": ("ふつう", "わーい", "びっくり", "はてな"), "め": ("ふつう", "どや", "びっくり", "わーい")}
@@ -514,11 +505,11 @@ def art(who, pose, mouth, blink, K={}):
     return K[q]
 
 
-def chara(who, pose, beat, talk, loud, blink, sing=False, K={}):
+def chara(who, pose, beat, talk, loud, blink, K={}):
     """beat：拍（体のゆれ）、loud：声の大きさ（口の開き）"""
-    pose = pose if pose in POSES[who] else "ふつう"; m = 0 if not talk or loud < .03 else 1 if loud < .09 else 2; ph = math.sin(math.pi * beat); q = (who, pose, m, bool(blink), round(ph * 5), talk, sing)
+    pose = pose if pose in POSES[who] else "ふつう"; m = 0 if not talk or loud < .03 else 1 if loud < .09 else 2; ph = math.sin(math.pi * beat); q = (who, pose, m, bool(blink), round(ph * 5), talk)
     if q not in K:
-        a = art(who, pose, m, blink); ph = q[4] / 5; im = Image.new("RGBA", (1000, 1000)); h = int(a.height * (1 + (.018 if talk else .006) * abs(ph))); b = a.resize((a.width, h), Image.BILINEAR); im.alpha_composite(b, (500 - a.width // 2, 1000 - h)); im = im.rotate((4 if sing else 1.2 if talk else .6) * ph, Image.BICUBIC, center=(500, 1000)); im = im.resize((500, 500), Image.LANCZOS)
+        a = art(who, pose, m, blink); ph = q[4] / 5; im = Image.new("RGBA", (1000, 1000)); h = int(a.height * (1 + (.018 if talk else .006) * abs(ph))); b = a.resize((a.width, h), Image.BILINEAR); im.alpha_composite(b, (500 - a.width // 2, 1000 - h)); im = im.rotate((1.2 if talk else .6) * ph, Image.BICUBIC, center=(500, 1000)); im = im.resize((500, 500), Image.LANCZOS)
         if not talk:
             im = Image.merge("RGBA", [c.point(lambda v: int(v * .9)) for c in im.split()[:3]] + [im.getchannel("A")])                      # 聞いている人は、少し暗く
         K[q] = im
@@ -546,7 +537,7 @@ def wrap(s, n=33):
 
 
 PX, PY, PW, PH = 128, 14, 1024, 469                                           # 絵の場所
-WHO = {"ず": ("ずんだもん", (88, 170, 60)), "め": ("四国めたん", (222, 88, 150)), "歌": ("ずんだもん と 四国めたん", (240, 150, 40))}
+WHO = {"ず": ("ずんだもん", (88, 170, 60)), "め": ("四国めたん", (222, 88, 150))}
 
 
 def back(K={}):
@@ -571,7 +562,7 @@ def frame(T, t, loud):
         name, col = WHO[who]; g.rounded_rectangle([222, 520, 1058, 706], 22, fill=(255, 255, 255), outline=col, width=5); k = font(24); w = g.textlength(name, font=k); p = 252 if who == "め" else 1028 - w - 36; g.rounded_rectangle([p, 501, p + w + 36, 539], 14, fill=col); g.text((p + 18 + w / 2, 520), name, font=k, fill=(255, 255, 255), anchor="mm")
         w = [q for q, k in chunks(x) if k <= u + 1e-9][-1]; w = wrap(w, 25); g.multiline_text((640, 624), w, font=font(31 if w.count("\n") < 3 else 27), fill=INK, anchor="mm", align="center", spacing=10)
     for q, cx in (("め", 118), ("ず", 1158)):
-        talk = who in (q, "歌"); last = next((T[i][7] for i in range(j, -1, -1) if T[i][6] in (q, "歌")), "ふつう"); p = chara(q, last, t / BEAT + (.5 if q == "め" else 0), talk, loud, (t + (1.7 if q == "め" else 0)) % 4.1 < .16, who == "歌"); im.paste(p, (cx - 250, H - 494), p)
+        talk = who == q; last = next((T[i][7] for i in range(j, -1, -1) if T[i][6] == q), "ふつう"); p = chara(q, last, t / BEAT + (.5 if q == "め" else 0), talk, loud, (t + (1.7 if q == "め" else 0)) % 4.1 < .16); im.paste(p, (cx - 250, H - 494), p)
         if talk and "？" in x and s < 1.8:
             g.text((cx + (96 if q == "め" else -104), 392), "？", font=font(60), fill=WHO[q][1], anchor="mm", stroke_width=5, stroke_fill=(255, 255, 255))
     return im
@@ -586,7 +577,7 @@ def loudness(o, T):
     n = int((T[-1][0] + T[-1][1]) * FPS) + 1; r = np.zeros(n)
     for t, d, ch, k, pic, x, who, _ in T:
         try:
-            w = wav(f"{o}/v{k:03d}.wav" if who != "歌" else f"{o}/sing_ず.wav")
+            w = wav(f"{o}/v{k:03d}.wav")
         except (OSError, TypeError):
             continue
         for i in range(int(len(w) / SR * FPS)):

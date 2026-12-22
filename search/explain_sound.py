@@ -1,4 +1,4 @@
-"""解説動画の音：VOICEVOX（ずんだもん・四国めたん）の声と歌、BGM。
+"""解説動画の音：VOICEVOX（ずんだもん・四国めたん）の声と、BGM。
 usage: python -X utf8 explain_sound.py voice DIR     声を作る（VOICEVOX ENGINE を 127.0.0.1:50021 で動かしておく）
        python -X utf8 explain_sound.py mix DIR       声・BGM・効果音を 1 つの sound.wav にまとめる"""
 import json
@@ -13,7 +13,7 @@ import numpy as np
 from explain_script import SCRIPT, YOMI
 
 URL = "http://127.0.0.1:50021"; SR = 48000; CARD, GAP = 2.4, .3                # 章の題の長さ、行と行の間（秒）
-BPM = 138; BEAT = 60 / BPM; SONG = 32 * BEAT
+BPM = 138; BEAT = 60 / BPM
 
 
 def yomi(t):
@@ -30,27 +30,10 @@ def voice(o):
     sp = json.loads(urllib.request.urlopen(URL + "/speakers").read()); sid = {k: next(s["id"] for x in sp if x["name"] == nm for s in x["styles"] if s["name"] == "ノーマル") for k, nm in (("ず", "ずんだもん"), ("め", "四国めたん"))}; kana = []; n = 0
     for _, ls in SCRIPT:
         for who, t, *_ in ls:
-            if who != "歌":
-                q = json.loads(post("/audio_query", text=yomi(t), speaker=sid[who])); q.update(speedScale=1.06, intonationScale=1.2, outputSamplingRate=SR, outputStereo=False, prePhonemeLength=.05, postPhonemeLength=.1); kana.append(f"{n:03d} {who} {t}\n    {q['kana']}")
-                open(f"{o}/v{n:03d}.wav", "wb").write(post("/synthesis", q, speaker=sid[who]))
+            q = json.loads(post("/audio_query", text=yomi(t), speaker=sid[who])); q.update(speedScale=1.06, intonationScale=1.2, outputSamplingRate=SR, outputStereo=False, prePhonemeLength=.05, postPhonemeLength=.1); kana.append(f"{n:03d} {who} {t}\n    {q['kana']}")
+            open(f"{o}/v{n:03d}.wav", "wb").write(post("/synthesis", q, speaker=sid[who]))
             n += 1
-    open(f"{o}/kana.txt", "w", encoding="utf8").write("\n".join(kana)); print("声", n, "行"); sing(o)
-
-
-def sing(o):
-    """2 人の歌：旋律 A をずんだもん、B を 2 人で。歌詞は「ずんだだ なのだよ」だけ（元の歌詞は使わない）"""
-    ly = "ず ん だ だ な の だ よ ず ん だ だ の だ だ - ず ん だ だ な の だ よ ら ら ら ら ら ら ら -".split(); fps = 93.75; e = BEAT / 2
-    for who, sid in (("ず", 3003), ("め", 3002)):
-        ns, end = [dict(key=None, frame_length=round(.2 * fps), lyric="")], .2; t = .2; pos = round(.2 * fps)
-        for part in (A, B):
-            for k, n in enumerate(part[0].replace("|", " ").split()):
-                t += e; f = round(t * fps) - pos; pos += f; i = NOTE[n[0]] + 12 * (int(n[-1]) + 1) if n != "-" else None
-                if i is None:
-                    ns.append(dict(key=None, frame_length=f, lyric=""))
-                else:
-                    ns.append(dict(key=i, frame_length=f, lyric=ly[k] if ly[k] != "-" else "ら"))
-        ns.append(dict(key=None, frame_length=round(.2 * fps), lyric="")); q = json.loads(post("/sing_frame_audio_query", dict(notes=ns), speaker=6000)); q.update(outputSamplingRate=SR, outputStereo=False); open(f"{o}/sing_{who}.wav", "wb").write(post("/frame_synthesis", q, speaker=sid))
-    print("歌")
+    open(f"{o}/kana.txt", "w", encoding="utf8").write("\n".join(kana)); print("声", n, "行")
 
 
 def wav(p):
@@ -64,8 +47,8 @@ def timeline(o):
         if c:
             out.append((t, CARD, c, None, None, ttl, None, None)); t += CARD
         for who, x, pic, *pose in ls:
-            p = f"{o}/v{n:03d}.wav"; d = SONG + (1.5 if c else 0) if who == "歌" else (len(wav(p)) / SR if os.path.exists(p) else len(x) * .14) + GAP + (1.2 if pic[0] == "answer" else 0); out.append((t, d, c, n, pic, x, who, pose[0] if pose else "ふつう")); t += d; n += 1
-    return out
+            p = f"{o}/v{n:03d}.wav"; d = (len(wav(p)) / SR if os.path.exists(p) else len(x) * .14) + GAP + (1.2 if pic[0] == "answer" else 0); out.append((t, d, c, n, pic, x, who, pose[0] if pose else "ふつう")); t += d; n += 1
+    x = out[-1]; out[-1] = (x[0], x[1] + 5, *x[2:]); return out                 # 終わりの画面（声・絵・曲の表記）を読めるように、5 秒のばす
 
 
 # ---- BGM：フィンランドの民謡「イエヴァン・ポルカ（サヴィタイパレのポルカ）」の旋律を、この動画のために編曲したもの。C は間に入れる自作の旋律
@@ -129,10 +112,7 @@ def jingle(ns, step, kind="木琴"):
 def mix(o):
     T = timeline(o); sec = T[-1][0] + T[-1][1]; N = int(sec * SR) + SR; v, fx, m, low = (np.zeros(N, np.float32) for _ in range(4)); at = 0.; put = lambda a, x, t: (lambda i: a[i:i + len(x)].__iadd__(x[:max(0, len(a) - i)]))(int(t * SR))
     for t, d, c, n, pic, x, who, pose in T:
-        if who == "歌":                                                      # 歌の始まりで BGM を頭から始め直し、伴奏と拍をそろえる
-            put(m, song(t - at + .02) * 1., at); L = 16 * BEAT; put(m, tune(A, None, 0) + tune(A, "木琴", .16), t); put(m, tune(B, None, 0) + tune(B, "木琴", .16), t + L); low[int(t * SR):int((t + d) * SR)] = 1; at = t + 2 * L
-            z, k = wav(f"{o}/sing_ず.wav"), wav(f"{o}/sing_め.wav").copy(); k[:int(L * SR)] = 0; put(v, (z + .8 * k) * .75, t - .2)
-        elif n is None:
+        if n is None:
             put(fx, jingle("E4 A4 C5 E5".split(), .09) * .16, t + .2)
         else:
             w = wav(f"{o}/v{n:03d}.wav"); r = np.sqrt((w[np.abs(w) > .01] ** 2).mean()); put(v, w * .13 / r, t)
