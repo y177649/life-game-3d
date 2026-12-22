@@ -8,7 +8,7 @@
 |---|---|
 | 今どうなっているか、次に何をするか | [docs/STATUS.md](STATUS.md) |
 | これまでに何を調べ、何がわかったか（経緯） | [docs/RESEARCH_LOG.md](RESEARCH_LOG.md)（節ごとに日付つき。44 節：周期 80 の銃と ±1、45 節：自動の計算） |
-| 3,6/5 のチューリング完全性の証明 | [docs/PROOF_TURING.md](PROOF_TURING.md)（正本）、[docs/PAPER_DRAFT.md](PAPER_DRAFT.md)（日本語の論文の下書き。図は `docs/paper_fig/`、`search/logic36_paper_figs.py` で作り直せる） |
+| 3,6/5 のチューリング完全性の証明 | [docs/PROOF_TURING.md](PROOF_TURING.md)（正本）、[docs/PAPER_DRAFT.md](PAPER_DRAFT.md)（日本語の論文の下書き。図は `docs/paper_fig/`、`search/logic36_paper_figs.py` で作り直せる）、[docs/SUMMARY_EN.md](SUMMARY_EN.md)（フォーラム用の英語の下書き。未投稿） |
 | 研究の概要（論文の形の説明） | [README.ja.md](../README.ja.md)（日本語）、[README.md](../README.md)（英語） |
 | 見つけた形を 3D で動かして見る | `viewer/found/` の各ファイルを実行（1 つずつ）、または `python viewer/view_found.py`（一覧から選ぶ） |
 | 見つけた宇宙船 | [search/ships/](../search/ships/)、[search/README.md](../search/README.md) の「見つけた宇宙船」 |
@@ -101,7 +101,7 @@ life-game-3d/
 | `ship_info.py`、`escapes.py`、`analyze.py`、`bench.py` | 宇宙船の情報、出ていった形の集計、結果の分析、速さの比較 |
 | `make_video.py`、`make_video.ps1` | 動画を作る |
 
-### 論理回路（`logic36_*.py`、61 個）
+### 論理回路（`logic36_*.py`、63 個）
 チューリング完全を目指す、3,6/5 の論理回路の部品です。
 | まとまり | ファイル |
 |---|---|
@@ -114,7 +114,7 @@ life-game-3d/
 | ±1 の部品（今の中心） | `logic36_shiftlib.py`、`logic36_minlines.py`、`logic36_minclass.py`、`logic36_module.py`（宇宙船を直接置いた ±1）、`logic36_module2.py`（本物の銃 2 台での ±1、計算中） |
 | 0 の判定と ±1 をつなぐ設計の検査 | `logic36_design.py`（設計は [DESIGN_COUNTER.md](DESIGN_COUNTER.md)） |
 | ずらす列を信号線 3 本で開閉する ±1 | `logic36_module3.py`（置き方は `runs/logic_3-6-5_module3.json`、元データは `runs/logic_3-6-5_module_words.json` と `runs/logic_3-6-5_shiftlib.json`、テストは `tests/test_logic36_module3.py`） |
-| カウンター機械（今の中心） | `logic36_zero.py`（±1 と 0 の判定）、`logic36_compile.py`（命令表から配線を作る）、`logic36_logic.py`（配線を論理として動かす）、`logic36_kinds.py`（衝突 731 種類の検査）、`logic36_module_proof.py`（部品の乱れの範囲）、`logic36_layout_proof.py`（配置の間隔の検査）、`logic36_reach.py`（配線の補題）、`logic36_gun_boxes.py`（銃の検査）、`logic36_flight.py`（数が大きい場合）、`logic36_video.py`（1+1 の動画）、`logic36_gates_video.py`（NOT・NOR・OR・AND と足し算の動画）、`logic36_cluster.py`（広い盤面を厳密に速く計算する）、`logic36_addmachine.py`（足し算の機械の小さな配線）、`logic36_compare.py`（丸ごとの盤面を論理の予想と 1 隻ずつ照合）、`logic36_halt.py`（止まった合図の宇宙船を見る）、`logic36_bounds.py`（証明に書く数を計算する）、**`logic36_verify.py`（証明の検査を全部まとめてやり直す。入力は `runs/logic36_parts/`）**、`logic36_whole.py`（機械を丸ごと動かす）。証明の文書は [PROOF_TURING.md](PROOF_TURING.md) |
+| カウンター機械（今の中心） | `logic36_zero.py`（±1 と 0 の判定）、`logic36_compile.py`（命令表から配線を作る）、`logic36_logic.py`（配線を論理として動かす）、`logic36_kinds.py`（衝突 731 種類の検査）、`logic36_module_proof.py`（部品の乱れの範囲）、`logic36_layout_proof.py`（配置の間隔の検査）、`logic36_reach.py`（配線の補題）、`logic36_gun_boxes.py`（銃の検査）、`logic36_flight.py`（数が大きい場合）、`logic36_video.py`（1+1 の動画）、`logic36_gates_video.py`（NOT・NOR・OR・AND と足し算の動画）、`logic36_cluster.py`（広い盤面を厳密に速く計算する）、`logic36_addmachine.py`（足し算の機械の小さな配線）、`logic36_compare.py`（丸ごとの盤面を論理の予想と 1 隻ずつ照合）、`logic36_halt.py`（止まった合図の宇宙船を見る）、`logic36_bounds.py`（証明に書く数を計算する）、**`logic36_verify.py`（証明の検査を全部まとめてやり直す。入力は `runs/logic36_parts/`）**、`logic36_whole.py`（機械を丸ごと動かす）、`logic36_whole_record.py`（その動画のための記録を取る）、`logic36_whole_video.py`（記録を動画にする）。証明の文書は [PROOF_TURING.md](PROOF_TURING.md) |
 
 ### 自動の計算
 | ファイル | 中身 |
