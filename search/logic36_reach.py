@@ -10,7 +10,7 @@ import numpy as np
 
 import logic36_kinds as K
 import logic36_r110 as R
-from logic36_circuit import DD, V
+from logic36_circuit import DD, OR, V
 
 MOD = 135000
 
@@ -54,9 +54,14 @@ def paths(a, b, turns=(1, 2)):
 
 
 if __name__ == "__main__":
-    o = sys.argv[1]; R.init(o); rng = np.random.default_rng(1); T = K.table(R.TYPES); ok = set(json.load(open(sys.argv[2]))) if len(sys.argv) > 2 and sys.argv[2] != "-" else None; allok = True
+    o = sys.argv[1]; R.init(o); rng = np.random.default_rng(1); ok = set(json.load(open(sys.argv[2]))) if len(sys.argv) > 2 and sys.argv[2] != "-" else None; allok = True
     def lk(a, b):
-        L = [k for k, (i, m) in T[tuple(a), tuple(b)].items() if ok is None or i in ok]; return np.array(L, np.int64)     # 時刻は mod 48 の代表。枠 1 つ分（48 世代）は下で足す
+        return np.array(sorted(TT[tuple(a), tuple(b)]), np.int64)
+    TT = {}                                                                # 向きの組 → 「a の枠 0 が b の枠 0 を消す」ときの、本当の時刻と位置の差（48 で割らない。余りは mod 40 なので、割ると違う余りになる）
+    for i, r in enumerate(R.TYPES):
+        if ok is None or i in ok:
+            for mi in range(len(OR)):
+                (da, ta, qa), (db, tb, qb) = K.lines_of(r, mi); TT.setdefault((da, db), set()).add((int(tb - ta), *(int(v) for v in qb - qa)))
     # はじめ 6 向き × 終わり 6 向き × 軸を回す順 2 通り。宇宙船の形は進む軸のまわりに対称とはかぎらないので、回転では減らさない
     for a in [DD[int(x)] for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else DD:
         for b in DD:

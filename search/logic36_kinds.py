@@ -31,9 +31,20 @@ def table(kinds):
     return T
 
 
-def norm(a, ta, pa, b, tb, pb):
-    """2 本の列の関係を、列の表し方（15 マス = 20 世代ずらしても同じ列）によらない形にする"""
-    A, B = V(*a), V(*b); d = np.asarray(pb) - np.asarray(pa); t = int(tb - ta); i = int(np.dot(d, B)) // 15; d = d - 15 * i * B; t -= P * i; j = int(np.dot(d, A)) // 15; d = d - 15 * j * A; t -= P * j; return (t % GP, *(int(v) for v in d))
+def raw(a, ta, pa, b, tb, pb):
+    """2 本の列の関係を、列の表し方（15 マス = 20 世代ずらしても同じ列）によらない形にする：(枠 0 どうしの時刻の差, 位置の差 3 つ, 消される列に沿ったずれ, 消す列に沿ったずれ)。
+    時刻の差は 48 で割らない。割ると、何枠目を消すかがわからなくなる"""
+    A, B = V(*a), V(*b); d = np.asarray(pb) - np.asarray(pa); t = int(tb - ta); i = int(np.dot(d, B)) // 15; d = d - 15 * i * B; t -= P * i; j = int(np.dot(d, A)) // 15; d = d - 15 * j * A; t -= P * j; return (t, *(int(v) for v in d), i, j)
+
+
+def norm(*x):
+    """raw の時刻の差を 48 で割った余りにしたもの（どの種類かを引くため。枠の番号は決まらない）"""
+    r = raw(*x); return (r[0] % GP, *r[1:4])
+
+
+def lines_of(r, mi):
+    """種類 r を向き OR[mi] に回した、消す列と消される列"""
+    m = OR[mi]; return tuple((tuple(int(v) for v in m @ V(*d)), t, m @ q + orient_off(m, d)) for d, t, q in base(r))
 
 
 def wait_ac(low=101):

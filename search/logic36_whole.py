@@ -95,13 +95,21 @@ def start(o, D, n0, log=print):
         ev[a].append(ka); ev[c].append(kb)
     pre = lambda n, s: (T0 - L[n][1] - GP * s) / P                          # 時刻 T0 に枠 s がいる場所
     has = lambda n, s, k: 0 <= s < N if n == "START" else bool(Q.alive(n, k)[s % N])
+    MID = []
     for a, ka, c, kb, m in kill:                                            # 衝突の途中にいる枠
-        w = []
         for s in range(int((T0 - L[c][1] - P * kb - 3.3 * P) // GP) - 1, int((T0 - L[c][1] - P * kb + 1.6 * P) // GP) + 2):
             if -1.5 < pre(c, s) - kb < 3.3:
-                mid[a].add(s - m); mid[c].add(s); w += [at(L[n], x, T0 - 300) for n, x, k in ((a, s - m, ka), (c, s, kb)) if has(n, x, k)]
+                mid[a].add(s - m); mid[c].add(s); MID.append(({(a, s - m): ka, (c, s): kb}, f"衝突 {a} {ka} {c} {kb}"))
+    grp = []                                                                # 同じ宇宙船が出てくる衝突は、まとめて計算する
+    for d, nm in MID:
+        near = [g for g in grp if g[0].keys() & d.keys()]; grp = [g for g in grp if not (g[0].keys() & d.keys())]; d = dict(d)
+        for g in near:
+            d = {x: min(d.get(x, 10**9), g[0].get(x, 10**9)) for x in d.keys() | g[0].keys()}; nm += "・" + g[1]
+        grp.append((d, nm))
+    for d, nm in grp:
+        w = [at(L[n], x, T0 - 300) for (n, x), k in d.items() if has(n, x, k)]      # k：この宇宙船が出てくる、いちばん手前の衝突の場所
         if w:
-            x = Board(); x.add(np.concatenate(w)); [x.step() for _ in range(300 // x.n)]; C.append(x.cells()); NM.append(f"衝突 {a} {ka} {c} {kb}")
+            x = Board(); x.add(np.concatenate(w)); [x.step() for _ in range(300 // x.n)]; C.append(x.cells()); NM.append(nm)
     for r, (q, t) in D["base"].items():
         e, lim = counter_state(o, T0 - t, n0[r], log); C.append(e + np.array(q)); NM.append(f"カウンター {r}")
         for nm, s in lim.items():

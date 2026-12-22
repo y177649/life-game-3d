@@ -4,6 +4,8 @@
  1. 衝突：どれも logic36_kinds.py で合格した種類か
  2. 列どうし：決めた衝突をする組のほかは、通り道が 3 マス以上離れているか
  3. 銃：はじめの衝突より手前に、箱がどの部品とも離れた置き場所があるか
+ 1b. 消す枠のずれ m が、2 本の列の時刻と合っているか。箱が、通り道の交わる所にあるか
+ 1c. カウンターの列が、検査した部品とまったく同じか
  4. 衝突の箱が、当事者でない列や、ほかの箱と離れているか。同じ列の上の衝突どうしも離れているか
 usage: python -X utf8 logic36_layout_proof.py DIR 置き方.pkl"""
 import json
@@ -15,7 +17,8 @@ import numpy as np
 import logic36_kinds as K
 import logic36_r110 as R
 import logic36_r110_proof as PF
-from logic36_circuit import GP, OR, P, V, orient_off
+from logic36_circuit import GP, OR, V
+from logic36_compile import module
 from logic36_logic import read_layout
 
 INF = 10**8; WA, WB = PF.WA, PF.WB
@@ -58,11 +61,24 @@ def check(o, D, guns=None, log=print):
         A, B = L[a], L[b]; da, db = tuple(int(v) for v in A[0]), tuple(int(v) for v in B[0]); r = T.get((da, db), {}).get(K.norm(da, A[1], A[2], db, B[1], B[2])); res = kinds["result"].get(str(r[0])) if r else None
         if res is None or not res[0]:
             bad.append(("衝突の種類", a, b, r, res and res[0])); continue
-        c = np.asarray(A[2]) + 15 * ka * V(*da); m_ = OR[r[1]]; (d0, t0, q0), _ = K.base(kinds["kinds"][r[0]]); off = c - (m_ @ q0 + orient_off(m_, d0))
+        m_ = OR[r[1]]; (_, t0, q0), (_, t1, q1) = K.lines_of(kinds["kinds"][r[0]], r[1]); u, v = K.raw(da, A[1], A[2], db, B[1], B[2]), K.raw(da, t0, q0, db, t1, q1)
+        if u[0] + GP * m != v[0]:                                           # a の枠 s が消すのは、b の枠 s + m か
+            bad.append(("枠のずれ", a, b, m, u[0], v[0]))
+        off = np.asarray(A[2]) + 15 * (u[5] - v[5]) * V(*da) - q0           # 基準点は、2 本の列の位置から決める（ka は配線のときの表し方で、同じ衝突の別の表し方だと 1 ずれる）
         if res[2] is None:
             continue
         x = np.array(res[2]) @ m_.T; lo, hi = x.min(0), x.max(0); s = R.ax(da); vb = np.asarray(B[2]) + 15 * kb * V(*db); half = max(int(np.abs(np.array(res[2])).max()), 1)
-        E.append((a, b, lo + off, hi + off))
+        lo, hi = lo + off, hi + off; i1, i2 = R.ax(da), R.ax(db); cl, ch = np.full(3, -INF), np.full(3, INF); cl[i1], ch[i1], cl[i2], ch[i2] = B[2][i1] - 2, B[2][i1] + 7, A[2][i2] - 2, A[2][i2] + 7
+        if np.maximum(lo - ch, cl - hi).max() > 3:                          # 箱（通り道からはみ出したセル）は、2 本の通り道が交わる所の 3 マス以内にないとおかしい
+            bad.append(("箱の場所", a, b))
+        E.append((a, b, lo, hi))
+    if D["base"]:                                                           # カウンターの列が、検査した部品（今の module）と同じか。上の乱れが、信号線と判定の列から離れているか
+        _, inp, own, _ = module(o); part = {**inp, **own}
+        for r, (Q, t) in D["base"].items():
+            bad += [("部品の列", n, r) for n, (d, a, q) in part.items() if tuple(L[f"{n}.{r}"][0]) != tuple(d) or L[f"{n}.{r}"][1] != a + t or (np.asarray(L[f"{n}.{r}"][2]) != np.asarray(q) + np.array(Q)).any()]
+        for lo, hi in splash(o):
+            if hi[2] == INF:
+                bad += [("上の乱れと信号線", n) for n in ("W0", "W1", "W2") if len(near(lo, hi, *(v[None] for v in prism(part[n]))))]
     for r, (Q, t) in D["base"].items():                                     # カウンターの乱れの箱
         for lo, hi in splash(o):
             E.append((f".{r}", f".{r}", lo + np.array(Q), hi + np.array(Q)))
