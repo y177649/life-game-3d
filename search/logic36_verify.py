@@ -62,6 +62,7 @@ def main(mode):
     prog("文書に書いた数", ["logic36_bounds.py", DIR], ["★ 合格"]); ok = f"{OUT}/kinds_ok.json"
     k = json.load(open("runs/logic_3-6-5_kinds.json"))["result"]; json.dump([int(i) for i, v in k.items() if v[0]], open(ok, "w")); note("衝突の種類（runs/ の結果）：不合格は 327 番だけ", [i for i, v in k.items() if not v[0]] == ["327"])
     prog("配線の補題", ["logic36_reach.py", DIR, ok], ["★ 補題の検査に合格"]); prog("数が大きいとき", ["logic36_flight.py", DIR], ["★ 合格"])
+    prog("別の書き方の計算", ["logic36_independent.py"], ["★ 合格 -1"])
     if mode == "long":
         W = f"{OUT}/parts"; shutil.copytree(DIR, W, dirs_exist_ok=True)
         prog("銃", ["logic36_gun_boxes.py", W], ["合格 48 / 48"]); prog("衝突", ["logic36_kinds.py", W], ["終わり 731 合格 730"], {"KINDS_OUT": f"{OUT}/kinds.json"})

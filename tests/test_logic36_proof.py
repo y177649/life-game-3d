@@ -41,3 +41,11 @@ def test_cluster_board_equals_direct(seed):
             b.step()
         e = run(e, 20, 10**6); assert f(b.cells()) == f(e)
     assert len(e) > 50
+
+
+def test_independent_program():
+    """numpy だけで書いた別の計算：公開している形が合格し、乱数の盤面でいつもの計算と一致する"""
+    import logic36_independent as I
+    assert all(I.parts().values())
+    for seed in range(3):
+        c = np.argwhere(np.random.default_rng(seed).random((26, 26, 26)) < .25) - 13; assert I.same(I.run(c, 9), run(c, 9, 10**6))
