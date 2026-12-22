@@ -46,8 +46,8 @@ def phases(D):
     return np.array(sorted({0, 1, OPW - 1, OPW + CLEAR, N // 2, N - 1} | {OPW + s for p in D["pat"].values() for v in p.values() for s in v}))
 
 
-def simulate(D, start, F):
-    """枠の番号は、詰めた番号（コマ × K + φ の順番）で持つ。時刻は本当の枠から出す"""
+def simulate(D, start, F, until=None):
+    """until：この時刻までに起きた衝突だけを処理して、(列の番号, 枠の一覧, 宇宙船の有無) を返す。枠の番号は、詰めた番号（コマ × K + φ の順番）で持つ。時刻は本当の枠から出す"""
     N0, L = D["N"], D["L"]; PH = phases(D); N = len(PH); real = lambda i: N0 * np.floor_divide(i, N) + PH[np.mod(i, N)]; pos = {int(v): i for i, v in enumerate(PH)}; nm = list(L); ix = {n: i for i, n in enumerate(nm)}; lo, hi = -3 * N, N * F; alive = np.ones((len(nm), hi - lo), bool); S = np.arange(lo, hi); f0 = {"+": 1, "-": -1}
     for n in nm:                                                            # 型の輪は、前からずっと型を持っている（1 周目だけ直接入れる）
         if n[0] == "R" and n[1] != "'":
@@ -72,6 +72,8 @@ def simulate(D, start, F):
     for r in D["regs"]:                                                     # この時刻には、入り口の列を消す衝突がコマ f の型の分まで済んでいる
         assert all(kb < 0 for a, ka, b, kb, m in D["kill"] if b[-len(r_ := f".{r}"):] == r_ and b[0] in "TAW")
     for t, i, r, f in sorted(pend):
+        if until is not None and t > until:
+            break
         run(t); a, b = N * f - lo, N * (f + 1) - lo; gap = {n: tuple(np.flatnonzero(~alive[ix[f"{n}.{r}"], a:b]).tolist()) for n in INS}
         op = [o for o, pt in D["pat"].items() if all(gap[n] == tuple(pos[x + OPW] for x in pt[n]) for n in INS)] if any(gap.values()) else [""]
         if len(op) != 1:
@@ -83,6 +85,8 @@ def simulate(D, start, F):
                 raise RuntimeError("数が負")
         st = [j for j in range(len(D["prog"])) if not alive[ix[f"U{j}"], a:b].any()]; part = [j for j in range(len(D["prog"])) if 0 < (~alive[ix[f"U{j}"], a:b]).sum() < N]
         log.append((f, r, op[0], cnt.tolist(), st, part))
+    if until is not None:
+        run(until); return ix, np.array([real(j) for j in S]), alive
     run(1 << 60)
     for i, r, f in ops:                                                     # ±1 をしているコマには、判定の宇宙船が 1 隻も来ない
         if hit[i, N * f - lo:N * (f + 1) - lo].any():

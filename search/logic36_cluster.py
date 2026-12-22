@@ -1,6 +1,6 @@
 """3,6/5：広い盤面を、近似なしで速く計算する。セルを塊に分け、塊ごとの n 世代後の形を覚えて使い回す。
-正しさ：1 世代で影響が届くのは 1 マス。箱どうしが 2n マスより離れた塊（の組）は、n 世代の間、どのマスも両方には隣りあわないので、別々に計算してよい（PROOF_TURING.md の補題 1）。
-箱が 2n マス以内に近づいた塊は、まとめて 1 つの組としてセルから計算し、その結果も組ごとに覚える。"""
+正しさ：1 世代で影響が届くのは 1 マス。セルどうしが（間の空きで）2n マスより離れた塊（の組）は、n 世代の間、どのマスも両方には隣りあわないので、別々に計算してよい（PROOF_TURING.md の補題 1）。
+2n マス以内に近づいた塊は、まとめて 1 つの組としてセルから計算し、その結果も組ごとに覚える。"""
 import numba as nb
 import numpy as np
 from scipy.sparse import coo_matrix
@@ -10,7 +10,7 @@ from scipy.spatial import cKDTree
 from logic36_module import run
 
 N = 4                                                                       # 1 回に進める世代
-CELL = 256                                                                  # CELL：近い組を探す升目の大きさ（塊の大きさ + 2n 以上）
+CELL = 640                                                                  # CELL：近い組を探す升目の大きさ（塊の大きさ + 2n 以上）
 
 
 @nb.njit(cache=True)
@@ -43,7 +43,7 @@ def pairs(pos, size, w):
 
 class Board:
     def __init__(self, n=N):
-        self.n = n; self.ids = {}; self.shape = []; self.size = np.zeros((0, 3), np.int64); self.cnt = np.zeros(0, np.int64); self.next = []; self.group = {}; self.id = np.zeros(0, np.int64); self.pos = np.zeros((0, 3), np.int64); self.t = 0; self.table()
+        self.n = n; self.ids = {}; self.shape = []; self.size = np.zeros((0, 3), np.int64); self.cnt = np.zeros(0, np.int64); self.next = []; self.group = {}; self.close = {}; self.id = np.zeros(0, np.int64); self.pos = np.zeros((0, 3), np.int64); self.t = 0; self.table()
 
     def split(self, c):
         """セル → [(塊の番号, 位置)]。2n マス以内でつながるものを 1 つの塊にする"""
@@ -74,7 +74,16 @@ class Board:
         s = self.size[self.id]
         if len(s) and s.max() + 2 * self.n > CELL:
             raise RuntimeError(f"大きすぎる塊 {s.max(0)}")
-        return pairs(self.pos, s, 2 * self.n)
+        pr = pairs(self.pos, s, 2 * self.n)                                 # 箱が近い組のうち、セルどうしも 2n マス以内のものだけ（すき間 2n マス = 座標の差 2n + 1 まで）
+        if not len(pr):
+            return pr
+        a, b = pr[:, 0], pr[:, 1]; k = np.c_[self.id[a], self.id[b], self.pos[b] - self.pos[a]]; ok = np.empty(len(k), bool)
+        for q, x in enumerate(map(tuple, k.tolist())):
+            v = self.close.get(x)
+            if v is None:
+                v = self.close[x] = bool(np.isfinite(cKDTree(self.shape[x[0]]).query(self.shape[x[1]] + np.array(x[2:]), p=np.inf, distance_upper_bound=2 * self.n + 1.5)[0]).any())
+            ok[q] = v
+        return pr[ok]
 
     def step(self):
         """n 世代進める"""

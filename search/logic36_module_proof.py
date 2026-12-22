@@ -1,6 +1,7 @@
 """3,6/5：カウンターの部品 1 個（銃 11 台と入り口 6 本）を、静かな状態 → 操作 → 静かな状態 で動かし、毎世代、
 どのセルも「列の通り道」か「乱れの箱」の中にあることと、終わりの形が、静物の位置のほかは始めと同じであることを確かめる。
-比べる 2 つの時刻は 96 世代の倍数だけ離す（使い終わった信号線と門の列が下で交わる所だけ、周期が 96）。1 コマの枠の数 N は偶数なので、どの操作も同じ位相で始まる。
+比べる 2 つの時刻は 48 世代の倍数だけ離す。さらに T では、判定の宇宙船が、数 0 なら 1 隻も通り抜けず、1 以上なら全部通り抜けることと、信号線の宇宙船が 1 隻も欠けないことと、
+判定の宇宙船が続いている間、静物のまわり（横 130 マス以内）が 48 世代ごとにまったく同じ形に戻ること（だから何隻続いても同じ）も確かめる。
 静かな状態：信号線と門の列には全部の枠に宇宙船があり、0 の判定の列には 1 隻もない。
 usage: python -X utf8 logic36_module_proof.py DIR 操作(+,-,T) はじめの数"""
 import json
@@ -15,7 +16,7 @@ import logic36_module3 as M
 import logic36_r110 as R
 from logic36 import GP, P
 from logic36_circuit import SH, V
-from logic36_compile import module
+from logic36_compile import IT, module
 from logic36_kinds import wait_ac
 
 LATE = int(os.environ.get("LATE", 90))                                                                   # 操作を始める枠。それまでに静かな状態ができあがる
@@ -23,7 +24,7 @@ TAG = "" if LATE % 2 == 0 else "b"
 REG = 330                                                                   # 部品のまわり。これより外へ出た宇宙船は、列の通り道の中にあることを確かめてから除く
 
 
-def main(o, op, n0, rec=1, it=0):
+def main(o, op, n0, rec=1, it=IT):
     t0 = time.time(); L, inp, own, pat = module(o, rec, it); B = np.array(L.D["block"], np.int64); lines = {**inp, **own}; low = min(L.k.values()); zlo = 15 * (low - 34) - 60
     f = {"+": 1, "-": -1, "T": 0}[op]; _, _, T0, T1 = M.real(L, (f,) if f else (0,), 160, 144, -75, {h: 12 for h in L.X}, [inp["A0"], inp["A1"]]); K = []
     dk = low - 14 - M2.KA
@@ -50,6 +51,12 @@ def main(o, op, n0, rec=1, it=0):
         for a, q in zip(ax, Q):
             u = np.delete(c - q, a, 1); m &= ((u < -2) | (u > 7)).any(1)
         return m
+    seen = {}; look = {}                                                    # 判定の宇宙船は静物の約 150 マス先、信号線の宇宙船は約 600 マス下で見る
+    if op == "T":
+        for nm, sl, dt in [("T", range(LATE, LATE + 12), 200)] + [(w, range(LATE - 25, LATE + 25), 800) for w in ("W0", "W1", "W2")]:
+            for s in sl:
+                look.setdefault(int(inp[nm][1] + GP * s + dt), []).append((nm, dt))
+    mid = [int(inp["T"][1] + GP * (LATE + 7) + k * GP) for k in range(3)] if op == "T" else []; snap = []
     while T < end:
         add = []
         while i < len(S) and S[i][3] <= T:
@@ -59,6 +66,10 @@ def main(o, op, n0, rec=1, it=0):
         if add:
             e = np.unique(np.concatenate([e] + add), axis=0)
         e = M2.run(e, 1, 200000); T += 1; m = off(e); c = e[m]
+        for nm, dt in look.get(T, []):
+            seen.setdefault(nm, []).append(set(map(tuple, (SH[inp[nm][0]].at(dt) + inp[nm][2]).tolist())) <= set(map(tuple, e.tolist())))
+        if T in mid:
+            snap.append(set(map(tuple, e[(np.abs(e[:, :2]) < 130).all(1) & (e[:, 2] > zlo + 60)].tolist())))
         if len(c):
             sp = np.unique(np.concatenate([sp, ((c[:, 0] + 1024) << 32) | ((c[:, 1] + 1024) << 20) | (c[:, 2] + 8192)]))
         if T % 40 == 0:
@@ -69,6 +80,10 @@ def main(o, op, n0, rec=1, it=0):
             before = e.copy()
         if T % 1000 == 0:
             print(op, n0, "時刻", T, "/", end, "セル", len(e), "乱れの場所", len(sp), round(time.time() - t0), flush=True)
+    if op == "T":
+        got = {k: (sum(v), len(v)) for k, v in seen.items()}; ok = got["T"] == (12 if n0 else 0, 12) and all(a == b for k, (a, b) in got.items() if k != "T"); print("通り抜けた数", n0, got, "★ 合格" if ok else "不合格", flush=True)
+    if snap:
+        x = [len(snap[0] ^ y) for y in snap[1:]]; print("判定が続く間、48 世代ごとの違い", n0, "セル", len(snap[0]), x, "★ 同じ形に戻る" if len(x) == 2 and not any(x) else "不合格", flush=True)
     c = np.stack([(sp >> 32) - 1024, ((sp >> 20) & 4095) - 1024, (sp & ((1 << 20) - 1)) - 8192], 1); np.save(os.path.join(o, f"module_splash_{op}{n0}{TAG}.npy"), c)
     np.save(os.path.join(o, f"module_end_{op}{n0}{TAG}.npy"), e); cut = lambda x: x[(np.abs(x[:, :2]) < 290).all(1) & (x[:, 2] > zlo + 60)]; st = lambda x, n: set(map(tuple, cut(x).tolist())) - set(map(tuple, (B + [0, 0, 15 * n]).tolist()))
     assert st(before, n0) | set(map(tuple, (B + [0, 0, 15 * n0]).tolist())) == set(map(tuple, cut(before).tolist())), "操作の前に静物がない"

@@ -2,7 +2,7 @@
 はじめの形は PROOF_TURING.md の「有限個のセルから始められること」のとおり：命令が 1 つも動いていない回路の、ある時刻の形から、いちばん先の衝突より先の宇宙船を除いたもの。
   銃、銃とその先の衝突の間にいる宇宙船、衝突の途中の宇宙船（300 世代前から局所的に計算する）、カウンター（静かな状態になるまで先に計算する）、START の N 隻
 途中では、どの列でも、いちばん先の衝突を過ぎた宇宙船と、銃が後ろへ撃った宇宙船だけを取り除く（ほかの列とは 12 マス以上離れていて、何ともぶつからない）。
-usage: python -X utf8 logic36_whole.py DIR 置き方 はじめの数,… コマの数 [記録.json]"""
+usage: python -X utf8 logic36_whole.py DIR 置き方 はじめの数,… コマの数 [記録.json [再開する途中の形.npz]]"""
 import json
 import sys
 import time
@@ -109,7 +109,7 @@ def start(o, D, n0, log=print):
     for n, l in L.items():
         if n[0] in "LK" and "." in n:
             continue
-        done = next((x[1] for x in mid[n] if isinstance(x, tuple)), None); end = max(ev[n]) + 5 if done is None else 0       # 入り口の列は、部品に入る手前まで（入ったものは部品の計算にいる）; s1 = N - 1
+        done = next((x[1] for x in mid[n] if isinstance(x, tuple)), None); s1 = N - 1; end = max(ev[n]) + 5 if done is None else 0       # 入り口の列は、部品に入る手前まで（入ったものは部品の計算にいる）
         if n != "START":
             d, t, q = l; c, s0 = R.place((d, int(t + P * G[n] - T0 + GP), np.asarray(q) + 15 * G[n] * V(*d)), 0); C.append(M2.run(c, GP, 10**6)); NM.append(f"銃 {n} 枠 {s0} 場所 {G[n]}"); s1 = s0 - 1       # 48 世代前に置いて動かす（撃ったばかりの宇宙船と芯が接している瞬間があるため）
         for s in range(0 if n == "START" else int((T0 - l[1] - P * end) // GP), s1 + 1):
@@ -131,15 +131,19 @@ def cull_table(o, D, G, ev):
         elif part_of(n):
             lo, hi = (-45 if x[0] == "K" else G[n] - 8), max(ev[n] + [{"W": 190, "A": 45, "T": 45}.get(x[0], 45)]) + 6
         else:
-            lo, hi = (G[n] - 8 if n in G else -10**7), max(ev[n]) + 6
+            lo, hi = (G[n] - 8 if n != "START" else -10**7), max(ev[n]) + 6     # START は銃のない列なので、後ろに並ぶ宇宙船を残す
         T.append((a, *[i for i in range(3) if i != a], s, *q.tolist(), lo * 15, hi * 15))
-    return np.array(T, np.int64)
+    W = [(*(np.array(q) + [-6, -10, 0]).tolist(), *(np.array(q) + [12, 24, 15 * (low - 40)]).tolist()) for q, t in D["base"].values()]
+    return np.array(T, np.int64), W                                         # W：カウンターの 2 本の線の下。並んで後ろへ飛ぶ 2 列の宇宙船だけがいる
 
 
-def cull(b, T):
+def cull(b, TW):
+    T, W = TW
     p, z = b.pos, b.size[b.id]; small = (z.max(1) <= 20); kill = np.zeros(len(p), bool)
     for a, u, v, s, *q, lo, hi in T:
         m = small & (p[:, u] >= q[u] - 2) & (p[:, u] + z[:, u] <= q[u] + 8) & (p[:, v] >= q[v] - 2) & (p[:, v] + z[:, v] <= q[v] + 8); k = (p[:, a] - q[a]) * s; kill |= m & ((k < lo) | (k > hi))
+    for x0, y0, _, x1, y1, z1 in W:
+        kill |= (p[:, 0] >= x0) & (p[:, 0] + z[:, 0] <= x1) & (p[:, 1] >= y0) & (p[:, 1] + z[:, 1] <= y1) & (p[:, 2] + z[:, 2] <= z1)
     b.id, b.pos = b.id[~kill], b.pos[~kill]; return int(kill.sum())
 
 
@@ -156,7 +160,17 @@ if __name__ == "__main__":
     end, log = simulate(D, n0, F); print("論理の計算：終わりの数", end, [(f, r, op, c) for f, r, op, c, st, part in log if op], flush=True)
     b, T0, G, ev = start(o, D, dict(enumerate(n0))); CT = cull_table(o, D, G, ev); FR = D["N"] * GP; print("列", len(D["L"]), "銃", len(G), "はじめのセル", b.population(), "塊", len(b.id), "1 コマ", FR, "世代", round(time.time() - t0), "秒", flush=True); hist = []; prev = None; halt = [n for n in D["L"] if n[0] == "Z"]
     if out:
-        np.save(out.replace(".json", "_start.npy"), b.cells())
+        ck = out.replace(".json", "_now.npz"); np.save(out.replace(".json", "_start.npy"), b.cells())
+        if len(sys.argv) > 6:                                               # 途中から再開する
+            z = np.load(sys.argv[6]); b = Board(); b.t = int(z["t"]); b.add(z["c"].astype(np.int64)); hist = [(int(a), [int(x) for x in v]) for a, v in zip(z["ht"], z["hc"])]; prev = hist[-1][1]; print("再開 世代", b.t - T0, hist, flush=True)
+    from logic36_compare import compare                                     # 論理の計算が予想する宇宙船の有無と、1 隻ずつ照合する
+
+    def agree():
+        bad, k = compare(o, D, n0, F, b.t, b.cells(), G)
+        if bad:
+            raise RuntimeError(f"世代 {b.t - T0}：論理の予想と違う {({n: v[:2] for n, v in bad.items()})}")
+        return k
+    print("はじめの形の照合 ★ 一致", agree(), "隻", flush=True); tot = 0
     while b.t < T0 + FR * F:
         b.step()
         if (b.t - T0) % 400 < b.n:
@@ -164,6 +178,7 @@ if __name__ == "__main__":
             if None not in c and c != prev:
                 prev = c; hist.append((int(b.t - T0), c)); print("★ 数", c, "世代", b.t - T0, "コマ", round((b.t - T0) / FR, 2), round(time.time() - t0), "秒", flush=True)
         if (b.t - T0) % 9600 < b.n:
-            print("世代", b.t - T0, "セル", b.population(), "塊", len(b.id), "形", len(b.shape), "組", len(b.group), "数", counts(b, D, B), round(time.time() - t0), "秒", flush=True)
+            tot += agree(); print("照合", tot, "隻 ★ 一致","世代", b.t - T0, "セル", b.population(), "塊", len(b.id), "形", len(b.shape), "組", len(b.group), "数", counts(b, D, B), round(time.time() - t0), "秒", flush=True)
             if out:
+                np.savez_compressed(ck, t=b.t, c=b.cells().astype(np.int32), ht=[a for a, _ in hist], hc=[v for _, v in hist])
                 json.dump(dict(layout=path, start=n0, T0=T0, gens=int(b.t - T0), counts=hist, logic=end, cells=b.population()), open(out, "w"))

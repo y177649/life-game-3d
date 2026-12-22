@@ -38,7 +38,10 @@ def _u22():
 MACHINES["u22"] = _u22()
 
 
-def module(o, rec=1, it=0):
+IT = 8                                                                      # 0 の判定の当て方の番号。0 番は、判定の列が信号線 W1 と 5 マスしか離れず、W1 が流れていると数 1 以上でも消える
+
+
+def module(o, rec=1, it=IT):
     """カウンター 1 個の列。戻り値：L、入り口 {名前: 列}、銃だけの列、操作ごとの空ける枠 {操作: {名前: 枠の一覧}}"""
     D, lib = M.setup(o); L = M.load(D, lib, json.load(open("runs/logic_3-6-5_module3.json"))[rec]); low = min(L.k.values()); B = np.array(D[0]["block"], np.int64)
     G = M.module_gates(); d, q = tests()[it]; inp = {"T": (d, 0, q + B.min(0)), "A0": G[0], "A1": G[1]}
