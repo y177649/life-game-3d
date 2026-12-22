@@ -1,7 +1,7 @@
 """3,6/5：配線の補題の検査。列 a から中継を通って列 b を消すとき、位置と時刻の差のどんな余りも作れるか。
 列を 15 マス × 20 世代ずらしても同じ列なので、差は Z^4 を (15d, 20)（d は 6 方向）で割った 2·15^3·20 = 135,000 個の余りで決まる。
-決まった向きの順（6 方向をすべて含む）について、衝突の種類を選んで作れる余りの集合を順に広げ、全部になることを確かめる。
-usage: python -X utf8 logic36_reach.py DIR [使ってよい種類の一覧.json か -] [終わりの向きの番号,…]"""
+はじめと終わりの向き 36 組と、軸を回す順 2 通りのそれぞれで、決まった向きの順（6 方向をすべて含む）について、衝突の種類を選んで作れる余りの集合を順に広げ、全部になることを確かめる。
+usage: python -X utf8 logic36_reach.py DIR [使ってよい種類の一覧.json か -] [はじめの向きの番号,…]"""
 import json
 import os
 import sys
@@ -36,12 +36,12 @@ def spread(S, L, rng, cap=400):
     return out
 
 
-def paths(a, b):
+def paths(a, b, turns=(1, 2)):
     """a から b までの中継の向き（偶数台）。続く 3 本の軸がいつも互いに違う（x, y, z を順に回る）道だけを使い、中継の中に 6 方向をすべて含む。
     こうすると、続く 2 つの衝突が同じ高さ（2 本に直角な軸の座標）を共有せず、どの中継の高さも区間の長さで動かせる"""
     ax = lambda u: [abs(x) for x in u].index(1); rng = np.random.default_rng(0); x, y = ax(a), ax(b)
     for n in range(8, 16, 2):
-        for turn in (1, 2):
+        for turn in turns:
             if (x + turn * (n + 1)) % 3 != y:
                 continue
             for _ in range(2000):
@@ -57,11 +57,12 @@ if __name__ == "__main__":
     o = sys.argv[1]; R.init(o); rng = np.random.default_rng(1); T = K.table(R.TYPES); ok = set(json.load(open(sys.argv[2]))) if len(sys.argv) > 2 and sys.argv[2] != "-" else None; allok = True
     def lk(a, b):
         L = [k for k, (i, m) in T[tuple(a), tuple(b)].items() if ok is None or i in ok]; return np.array(L, np.int64)     # 時刻は mod 48 の代表。枠 1 つ分（48 世代）は下で足す
-    ends = [DD[int(x)] for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else DD                       # 終わりの向きを選べる
-    for a in DD[4:5]:                                                      # 回転で、はじめの向きは +z だけでよい
-        for b in ends:
-            p = paths(a, b); ch = [a] + p + [b]; S = np.zeros(MOD, bool); S[0] = True; n = []
-            for u, v in zip(ch, ch[1:]):
-                S = spread(S, lk(u, v), rng); n.append(int(S.sum()))
-            allok &= bool(S.all()); print("終わりの向き", b, "中継", len(p), p, "作れる余り", n, "全部" if S.all() else "★足りない", flush=True)
+    # はじめ 6 向き × 終わり 6 向き × 軸を回す順 2 通り。宇宙船の形は進む軸のまわりに対称とはかぎらないので、回転では減らさない
+    for a in [DD[int(x)] for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else DD:
+        for b in DD:
+            for turn in (1, 2):
+                p = paths(a, b, (turn,)); ch = [a] + p + [b]; S = np.zeros(MOD, bool); S[0] = True; n = []
+                for u, v in zip(ch, ch[1:]):
+                    S = spread(S, lk(u, v), rng); n.append(int(S.sum()))
+                allok &= bool(S.all()); print("向き", a, "→", b, "順", turn, "中継", len(p), "作れる余り", n, "全部" if S.all() else "★足りない", flush=True)
     print("★ 補題の検査に合格" if allok else "不合格")
