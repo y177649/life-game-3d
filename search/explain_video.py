@@ -484,53 +484,47 @@ def title(c, a, u, t):
 
 
 def end(c, a, u, t):
-    c.t(560, 180, "ありがとうなのだ！", 84, GREEN, f=F2); c.t(560, 370, "声　VOICEVOX:ずんだもん\nBGM・絵　この動画のために作ったもの\n3次元の場面　本物の計算の記録\nルール　3,6/5（B5/S36）", 28, GRAY)
+    c.t(560, 180, "ありがとうなのだ！", 84, GREEN, f=F2); c.t(560, 370, "声　VOICEVOX:ずんだもん　VOICEVOX:四国めたん\n曲　フィンランド民謡「イエヴァン・ポルカ」（編曲はこの動画のもの）\n3次元の場面　本物の計算の記録　ルール 3,6/5（B5/S36）", 27, GRAY)
 
 
 SPACE = {"gun", "gun_far", "ship20", "not", "still", "lift", "minus", "plus", "test0", "test1", "whole", "whole_c", "zoom"}
 PIC = {k.rstrip("_"): v for k, v in list(globals().items()) if callable(v)}
 
 
-# ---- 案内役（ネギを振る豆の子）
-def girl(ph, mouth, blink):
-    """ph：ネギの振り（-1〜1）、mouth：口の開き（0〜2）"""
-    S = 3; im = Image.new("RGBA", (340 * S, 300 * S)); d = ImageDraw.Draw(im); HAIR, HD, SKIN, OL = (170, 220, 120), (120, 178, 78), (255, 232, 214), (84, 110, 66); e = lambda b, f, o=OL, w=3, dr=d: dr.ellipse([v * S for v in b], fill=f, outline=o, width=w * S); pg = lambda q, f, o=OL, w=3, dr=d: (dr.polygon([v * S for v in q], fill=f), dr.line([v * S for v in q + q[:2]], fill=o, width=w * S, joint="curve"))
-    bob = 4 * abs(ph)
-    for x in (112, 142):                                                    # 足
-        d.rounded_rectangle([x * S, 238 * S, (x + 17) * S, 284 * S], 7 * S, fill=SKIN, outline=OL, width=3 * S); e([x - 5, 274, x + 21, 292], (110, 160, 70))
-    pg([112, 186 + bob, 158, 186 + bob, 180, 252, 90, 252], (255, 255, 250)); pg([95, 236, 175, 236, 180, 252, 90, 252], (150, 206, 100)); pg([128, 190 + bob, 142, 190 + bob, 135, 214 + bob], (110, 170, 70))
-    d.line([92 * S, (232 + 6 * ph) * S, 114 * S, (200 + bob) * S], fill=OL, width=17 * S); d.line([92 * S, (232 + 6 * ph) * S, 114 * S, (200 + bob) * S], fill=SKIN, width=11 * S)
-    neg = Image.new("RGBA", (300 * S, 300 * S)); n = ImageDraw.Draw(neg)        # ネギ：持つ所を中心に回す
-    pg([146, 96, 154, 96, 176, 26, 162, 38], (86, 170, 70), dr=n); pg([146, 96, 154, 96, 140, 20, 128, 34], (110, 190, 84), dr=n); n.rounded_rectangle([143 * S, 88 * S, 157 * S, 170 * S], 6 * S, fill=(250, 252, 240), outline=OL, width=3 * S); n.rectangle([146 * S, 86 * S, 154 * S, 104 * S], fill=(176, 220, 140))
-    for x in (145, 150, 155):
-        n.line([x * S, 170 * S, (x + (x - 150)) * S, 180 * S], fill=(190, 180, 150), width=2 * S)
-    hx, hy = 222, 196 - 16 * ph                                             # 手
-    d.line([158 * S, (202 + bob) * S, hx * S, hy * S], fill=OL, width=17 * S); d.line([158 * S, (202 + bob) * S, hx * S, hy * S], fill=SKIN, width=11 * S); neg = neg.rotate(-30 - 26 * ph, Image.BICUBIC, center=(150 * S, 150 * S))
-    h = Image.new("RGBA", im.size); q = ImageDraw.Draw(h); f = dict(dr=q)      # 頭
-    for s in (-1, 1):                                                       # 耳のような枝豆
-        x = 135 + s * 66; pg([x - s * 12, 74, x + s * 16, 60, x + s * 40, 96, x + s * 44, 134, x + s * 26, 146, x + s * 6, 112], (150, 206, 96), **f)
-        for a, b in ((14, 82), (24, 104), (31, 126)):
-            e([x + s * a - 9, b - 9, x + s * a + 9, b + 9], (178, 226, 122), HD, 2, q)
-    e([62, 50, 208, 196], HAIR, **f); e([76, 82, 194, 192], SKIN, SKIN, 1, q); q.pieslice([64 * S, 52 * S, 206 * S, 170 * S], 180, 360, fill=HAIR); pg([72, 108, 92, 84, 100, 128, 118, 88, 134, 122, 150, 88, 170, 128, 178, 84, 198, 108, 190, 84, 135, 66, 80, 84], HAIR, HAIR, 2, q)
-    q.line([v * S for v in [76, 112, 96, 126, 116, 98, 134, 120, 152, 98, 172, 126, 194, 112]], fill=HD, width=3 * S, joint="curve"); q.arc([62 * S, 50 * S, 208 * S, 196 * S], 0, 360, fill=OL, width=3 * S); e([124, 34, 146, 60], (150, 206, 96), **f)
-    for x in (108, 162):
-        if blink:
-            q.arc([(x - 11) * S, 134 * S, (x + 11) * S, 150 * S], 180, 360, fill=INK, width=4 * S)
-        else:
-            e([x - 9, 128, x + 9, 156], (150, 100, 40), INK, 3, q); e([x - 5, 132, x + 2, 141], (255, 255, 255), (255, 255, 255), 1, q)
-        k = x + (-14 if x < 135 else 14); q.ellipse([(k - 10) * S, 157 * S, (k + 10) * S, 167 * S], fill=(255, 190, 180))
-    if mouth:
-        q.chord([124 * S, (164 - 8 * mouth) * S, 146 * S, (166 + 9 * mouth) * S], 0, 180, fill=(210, 80, 80), outline=INK, width=2 * S)
-    else:
-        q.arc([124 * S, 156 * S, 146 * S, 170 * S], 20, 160, fill=INK, width=3 * S)
-    h = h.rotate(6 * ph, Image.BICUBIC, center=(135 * S, 185 * S)); im.alpha_composite(h, (0, int(bob * S))); im.paste(neg, (int((hx - 150) * S), int((hy - 150) * S)), neg); ImageDraw.Draw(im).ellipse([(hx - 11) * S, (hy - 10) * S, (hx + 11) * S, (hy + 10) * S], fill=SKIN, outline=OL, width=3 * S); return im.resize((340, 300), Image.LANCZOS)
+def song(c, a, u, t):
+    b = t / BEAT; c.t(640, 170, "まわりの数を 数えるだけで", 48); c.t(640, 300 - 16 * abs(math.sin(math.pi * b)), "1 + 1 = 2", 140, GREEN, f=F2); c.t(640, 440, "3次元ライフゲームの コンピューター", 42, BLUE)
+    for i in range(12):
+        x, y = 60 + i * 106, 60 + (i * 197) % 440; c.t(x if abs(x - 640) > 420 or y < 90 or y > 500 else x * 0 + (40 if i % 2 else 1240), y + 14 * math.sin(math.pi * b + i), "♪", 54, [GREEN, PINK, BLUE, ORG][(i + int(b)) % 4])
 
 
-def sprite(ph, mouth, blink, K={}):
-    k = round(ph * 5), mouth, blink
-    if k not in K:
-        K[k] = girl(k[0] / 5, mouth, blink)
-    return K[k]
+PIC["song"] = song
+
+
+# ---- 登場人物（公式の絵：東北ずん子・ずんだもんプロジェクト zunko.jp。git には入れない）
+SOZAI = "C:/Users/17764/tools/zunko_sozai/"; CH = 330                       # CH：立ち絵の高さ
+POSE = {"ず": {"ふつう": "zunmon001", "どや": "zunmon_3002", "わーい": "zunmon_3001", "びっくり": "zunmon_3003", "はてな": "zunmon_3015"}, "め": {"ふつう": "metan_006"}}
+
+
+def art(who, pose, K={}):
+    if (who, pose) not in K:
+        im = Image.open(SOZAI + POSE[who][pose] + ".png").convert("RGBA"); im = im.crop(im.getchannel("A").point(lambda v: 255 * (v > 20)).getbbox())
+        if who == "め":
+            im = im.crop((0, 0, im.width, int(im.height * .60)))            # 背が高いので、腰から上
+        K[who, pose] = im.resize((round(im.width * CH * 2 / im.height), CH * 2), Image.LANCZOS)
+    return K[who, pose]
+
+
+def chara(who, pose, beat, talk, loud, K={}):
+    """beat：拍（体のゆれ）、talk：話しているか、loud：声の大きさ。話すときは体がのび縮みする"""
+    pose = pose if pose in POSE[who] else "ふつう"; ph = math.sin(math.pi * beat); q = (who, pose, round(ph * 5), talk, min(3, int(loud * 22)) if talk else 0)
+    if q not in K:
+        a = art(who, pose); ph = q[2] / 5; k = q[4] / 3; im = Image.new("RGBA", (900, 900)); w, h = a.width, a.height; h2 = int(h * (1 + .035 * k)); w2 = int(w * (1 - .015 * k)); b = a.resize((w2, h2), Image.BILINEAR); x, y = 450 - w2 // 2, 890 - h2
+        im.alpha_composite(b, (x, y))
+        im = im.rotate((2.2 if talk else .8) * ph, Image.BICUBIC, center=(450, 890)); im = im.resize((450, 450), Image.LANCZOS)
+        if not talk:
+            im = Image.blend(im, Image.merge("RGBA", [c.point(lambda v: int(v * .8)) for c in im.split()[:3]] + [im.getchannel("A")]), .35)      # 聞いている人は、少し暗く
+        K[q] = im
+    return K[q]
 
 
 def chunks(x):
@@ -553,19 +547,36 @@ def wrap(s, n=33):
     k = len(s) / 2 if len(s) <= 2 * n else n; b = [i + 1 for i, ch in enumerate(s[:-1]) if ch in "、。！？"] or [i + 1 for i, ch in enumerate(s[:-1]) if ch in "はがをにでと "]; b = [i for i in b if i <= n and len(s) - i <= 2 * n] or [n]; i = min(b, key=lambda i: abs(i - k)); return s[:i] + "\n" + wrap(s[i:].strip(), n)
 
 
+PX, PY, PW, PH = 128, 14, 1024, 469                                           # 絵の場所
+WHO = {"ず": ("ずんだもん", (88, 170, 60)), "め": ("四国めたん", (222, 88, 150)), "歌": ("ずんだもん と 四国めたん", (240, 150, 40))}
+
+
+def back(K={}):
+    if not K:
+        im = Image.new("RGB", (W, H), (222, 240, 206)); d = ImageDraw.Draw(im)
+        for y in range(-20, H + 40, 44):
+            for x in range(-20 + 22 * (y // 44 % 2), W + 40, 44):
+                d.rectangle([x, y, x + 13, y + 13], fill=(210, 232, 190))
+        d.rounded_rectangle([PX - 7, PY - 7, PX + PW + 7, PY + PH + 7], 16, fill=(120, 178, 92)); K[0] = im
+    return K[0].copy()
+
+
 def frame(T, t, loud):
     """時刻 t の画面"""
-    j = max(i for i, x in enumerate(T) if x[0] <= t); t0, d, ch, n, pic, x = T[j]; s = t - t0; u = clamp(s / (d - .45)) if n is not None else clamp(s / d)
+    j = max(i for i, x in enumerate(T) if x[0] <= t); t0, d, ch, n, pic, x, who, pose = T[j]; s = t - t0; u = clamp(s / (d - .3)) if n is not None else clamp(s / d)
     if n is None:
-        c = C(); r = ease(s * 3); c.r(0, 190, W * r, 390, GREEN, None, rad=0); c.t(560, 235, f"第 {ch} 章", 28, (235, 255, 225)); c.t(560, 310, x, 66, (255, 255, 255), f=F2)
+        c = C(); c.r(0, 170, W * ease(s * 3), 410, GREEN, None, rad=0); c.t(640, 225, f"第 {ch} 章", 34, (235, 255, 225)); c.t(640, 315, x, 74, (255, 255, 255), f=F2)
     else:
-        nm, *a = pic; c = C(DARK if nm in SPACE else PAPER); a = tuple(a); v = a[0] + (a[1] - a[0]) * u if len(a) == 2 else u; PIC[nm](c, a, v if not (a and len(a) == 2 and a[0] == a[1]) else a[0], s)
-    im = Image.new("RGB", (W, H), (255, 255, 255)); im.paste(c.im.resize((W, SH), Image.LANCZOS), (0, 0)); g = ImageDraw.Draw(im); g.rectangle([0, SH, W, SH + 5], fill=GREEN)
+        nm, *a = pic; c = C(DARK if nm in SPACE else PAPER); a = tuple(a); PIC[nm](c, a, a[0] + (a[1] - a[0]) * u if len(a) == 2 else u, s)
+    im = back(); im.paste(c.im.resize((PW, PH), Image.LANCZOS), (PX, PY)); g = ImageDraw.Draw(im)
     if n is not None:
-        w = [q for q, k in chunks(x) if k <= u + 1e-9][-1]; w = wrap(w); g.multiline_text((520, (SH + H) / 2 + 2), w, font=font(29), fill=INK, anchor="mm", align="center", spacing=9)
-        if ch and pic[0] not in SPACE:
-            w = SCRIPT[ch][0]; k = font(17); z = g.textlength(w, font=k); g.rounded_rectangle([W - z - 34, 10, W - 10, 40], 12, fill=GREEN); g.text((W - 22, 25), w, font=k, fill=(255, 255, 255), anchor="rm")
-    p = sprite(math.sin(math.pi * t / BEAT), 0 if n is None else 0 if loud < .035 else 1 if loud < .12 else 2, (t % 3.7) < .15); im.paste(p, (W - 336, H - 298), p); return im
+        name, col = WHO[who]; g.rounded_rectangle([222, 520, 1058, 706], 22, fill=(255, 255, 255), outline=col, width=5); k = font(24); w = g.textlength(name, font=k); p = 252 if who == "め" else 1028 - w - 36; g.rounded_rectangle([p, 501, p + w + 36, 539], 14, fill=col); g.text((p + 18 + w / 2, 520), name, font=k, fill=(255, 255, 255), anchor="mm")
+        w = [q for q, k in chunks(x) if k <= u + 1e-9][-1]; w = wrap(w, 25); g.multiline_text((640, 624), w, font=font(31 if w.count("\n") < 3 else 27), fill=INK, anchor="mm", align="center", spacing=10)
+    for q, cx in (("め", 112), ("ず", 1166)):
+        talk = who in (q, "歌"); last = next((T[i][7] for i in range(j, -1, -1) if T[i][6] in (q, "歌")), "ふつう"); p = chara(q, last, t / BEAT + (.5 if q == "め" else 0), talk, loud); im.paste(p, (cx - 225, H - 443), p)
+        if talk and "？" in x and s < 1.6:
+            g.text((cx + 78, 408), "？", font=font(56), fill=WHO[q][1], anchor="mm", stroke_width=4, stroke_fill=(255, 255, 255))
+    return im
 
 
 def load(o):
@@ -575,9 +586,9 @@ def load(o):
 def loudness(o, T):
     from explain_sound import SR, wav
     n = int((T[-1][0] + T[-1][1]) * FPS) + 1; r = np.zeros(n)
-    for t, d, ch, k, pic, x in T:
+    for t, d, ch, k, pic, x, who, _ in T:
         try:
-            w = wav(f"{o}/v{k:03d}.wav")
+            w = wav(f"{o}/v{k:03d}.wav" if who != "歌" else f"{o}/sing_ず.wav")
         except (OSError, TypeError):
             continue
         for i in range(int(len(w) / SR * FPS)):
