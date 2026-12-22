@@ -46,7 +46,9 @@
 
 9. **はじめての人向けの解説動画**（めたんとずんだもんの会話、約 15 分。ユーザーの希望で歌の場面は外した）：できた（`search/results/video/explain_1plus1.mp4` 92 MB と、スマホ用の `explain_1plus1_phone.mp4` 26 MB。どちらも git の外。作り方は `search/explain_*.py`）。ユーザーの感想を待って直す。公開するときの説明文は [VIDEO_DESCRIPTION.md](VIDEO_DESCRIPTION.md)（下書き）。
 
-**ユーザーの判断待ち**：PR のマージ（11 → 12 の順）、フォーラムへの投稿、動画を YouTube などへ出すか。**動画 2 本は、12月23日にユーザーの指示で GitHub のリリースに置いた**（https://github.com/y177649/life-game-3d/releases/tag/video-1plus1）。
+10. ~~証明を確かめてくれる人への案内~~ 書いた（[REVIEW_GUIDE.md](REVIEW_GUIDE.md)）。
+
+**ユーザーの判断待ち**：証明を見てくれる人（先生、研究者、フォーラム）に REVIEW_GUIDE.md を渡すか、PR のマージ（11 → 12 の順）、フォーラムへの投稿、動画を YouTube などへ出すか。**動画 2 本は、12月23日にユーザーの指示で GitHub のリリースに置いた**（https://github.com/y177649/life-game-3d/releases/tag/video-1plus1）。
 
 ## 実行中のもの
 
