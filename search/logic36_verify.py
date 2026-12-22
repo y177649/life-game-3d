@@ -1,0 +1,75 @@
+"""3,6/5：証明の文書（docs/PROOF_TURING.md）の「検査の一覧」を、まとめてやり直す。必要なファイルは全部 runs/ にある。
+usage: python -X utf8 logic36_verify.py [short|long]
+  short（数分）：論理式、間隔（わざと壊した配置が不合格になることも）、文書に書いた数、配線の補題
+  long（数時間）：short に加えて、銃 48 通り、衝突 731 種類（runs/ の結果を使わず、始めから）、カウンター（+1・-1・判定）、1+1 を丸ごと動かす
+結果は results/verify/ に書く。1 つでも不合格なら、終了コードが 1 になる"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+import numpy as np
+
+DIR = "runs/logic36_parts"; OUT = "results/verify"; LAYOUTS = {n: f"runs/logic_3-6-5_{n}.json.gz" for n in ("u22_layout", "move_layout", "double_layout", "addmachine_layout", "addmachine_layout_b")}
+
+
+def layouts(o=DIR, names=LAYOUTS):
+    """間隔と論理式の検査。戻り値：{名前: 不合格の一覧}"""
+    import logic36_r110 as R
+    from logic36_layout_proof import check
+    from logic36_logic import netlist, read_layout
+    R.init(o); r = {}
+    for n in names:
+        D = read_layout(LAYOUTS[n]); r[n] = check(o, D)[0] + ([] if n.startswith("add") else netlist(D))      # addmachine は命令を選ぶ回路を省いた専用の配線なので、論理式は比べない
+    return r
+
+
+def broken(o=DIR):
+    """わざと壊した配置。戻り値：{壊し方: 不合格の種類の集合}（空なら、検査が見落としている）"""
+    import copy
+    import logic36_r110 as R
+    from logic36_layout_proof import check
+    from logic36_logic import read_layout
+    R.init(o); D = read_layout(LAYOUTS["addmachine_layout"]); r = {}
+
+    def moved(E, n, dt, dq):
+        d, t, q = E["L"][n]; E["L"][n] = (d, t + dt, np.array(q) + dq)
+
+    def slot(E):
+        a, ka, b, kb, m = E["kill"][5]; E["kill"][5] = (a, ka, b, kb, m + 1)
+    relay = [n for n in D["L"] if n[0] == "r"][3]
+    for nm, f in (("消す枠を 1 つ変える", slot), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
+        E = copy.deepcopy(D); f(E); r[nm] = {x[0] for x in check(o, E)[0]}
+    return r
+
+
+def main(mode):
+    os.makedirs(OUT, exist_ok=True); t0 = time.time(); res = {}
+
+    def note(nm, ok):
+        res[nm] = bool(ok); print(f"[{time.time() - t0:7.0f} 秒] {'★ 合格' if ok else '不合格'}  {nm}", flush=True); json.dump(res, open(f"{OUT}/summary.json", "w", encoding="utf8"), ensure_ascii=False, indent=1)
+
+    def prog(nm, args, want, env=None):
+        """別のプログラムを動かし、出力に want（文字列の一覧）が全部あり、「不合格」がなく、正しく終わったか"""
+        f = f"{OUT}/{nm}.txt"; r = subprocess.run([sys.executable, "-X", "utf8", *args], stdout=open(f, "w", encoding="utf8"), stderr=subprocess.STDOUT, env={**os.environ, **(env or {})}); s = open(f, encoding="utf8").read()
+        note(nm, r.returncode == 0 and all(w in s for w in want) and "不合格" not in s)
+    for n, b in layouts().items():
+        note(f"間隔と論理式 {n}", not b)
+    for n, b in broken().items():
+        note(f"壊した配置を見つける：{n}", b)
+    prog("文書に書いた数", ["logic36_bounds.py", DIR], ["★ 合格"]); ok = f"{OUT}/kinds_ok.json"
+    k = json.load(open("runs/logic_3-6-5_kinds.json"))["result"]; json.dump([int(i) for i, v in k.items() if v[0]], open(ok, "w")); note("衝突の種類（runs/ の結果）：不合格は 327 番だけ", [i for i, v in k.items() if not v[0]] == ["327"])
+    prog("配線の補題", ["logic36_reach.py", DIR, ok], ["★ 補題の検査に合格"]); prog("数が大きいとき", ["logic36_flight.py", DIR], ["★ 合格"])
+    if mode == "long":
+        W = f"{OUT}/parts"; shutil.copytree(DIR, W, dirs_exist_ok=True)
+        prog("銃", ["logic36_gun_boxes.py", W], ["合格 48 / 48"]); prog("衝突", ["logic36_kinds.py", W], ["終わり 731 合格 730"], {"KINDS_OUT": f"{OUT}/kinds.json"})
+        for op, n in (("+", 0), ("-", 1), ("T", 0), ("T", 1), ("T", 2)):
+            prog(f"カウンター {op}{n}", ["logic36_module_proof.py", W, op, str(n)], ["★ 静かな状態に戻った", "静物 True"] + (["★ 合格", "★ 同じ形に戻る"] if op == "T" else []))
+        prog("丸ごと 1+1", ["logic36_whole.py", W, LAYOUTS["addmachine_layout"], "1,1", "5", f"{OUT}/run.json"], ["★ 数 [0, 1]", "★ 数 [0, 2]"])
+    print("全部", "★ 合格" if all(res.values()) else "不合格あり", len(res), "項目", round(time.time() - t0), "秒", flush=True); return all(res.values())
+
+
+if __name__ == "__main__":
+    sys.exit(0 if main(sys.argv[1] if len(sys.argv) > 1 else "short") else 1)

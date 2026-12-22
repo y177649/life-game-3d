@@ -1,0 +1,43 @@
+"""証明（docs/PROOF_TURING.md）の検査のうち、速く終わるもの。全部は search/logic36_verify.py"""
+import os
+
+import numpy as np
+import pytest
+
+import logic36_verify as VF
+from logic36_cluster import Board
+from logic36_module import run
+
+
+@pytest.fixture(autouse=True)
+def in_search(monkeypatch):
+    monkeypatch.chdir(os.path.dirname(VF.__file__))
+
+
+@pytest.mark.parametrize("name", ["move_layout", "addmachine_layout"])
+def test_layout_passes(name):
+    assert VF.layouts(names=[name]) == {name: []}
+
+
+def test_broken_layouts_are_found():
+    r = VF.broken(); assert len(r) == 4 and all(r.values()), r
+
+
+@pytest.mark.parametrize("start,ops", [([1, 1], ["-0", "+1"]), ([2, 0], ["-0", "+1", "-0", "+1"])])
+def test_move_machine_logic(start, ops):
+    """一般の配線プログラムが作った move の、論理の計算"""
+    from logic36_logic import read_layout, simulate
+    end, log = simulate(read_layout(VF.LAYOUTS["move_layout"]), start, 3 * len(ops)); assert end == [0, sum(start)] and [x[2] + str(x[1]) for x in log if x[2]] == ops
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_cluster_board_equals_direct(seed):
+    """塊ごとの計算（logic36_cluster）が、普通の計算と全セルで一致する。塊が近づいたり離れたりするように、宇宙船と乱数の塊を散らす"""
+    from logic36_circuit import DD, SH
+    rng = np.random.default_rng(seed); c = [rng.integers(0, 7, (110, 3)) + rng.integers(-60, 60, 3) for _ in range(12)] + [SH[DD[rng.integers(6)]].at(int(rng.integers(20))) + rng.integers(-60, 60, 3) for _ in range(40)]
+    e = np.unique(np.concatenate(c), axis=0); b = Board(); b.add(e); f = lambda x: set(map(tuple, np.asarray(x).tolist()))
+    for _ in range(10):
+        for _ in range(20 // b.n):
+            b.step()
+        e = run(e, 20, 10**6); assert f(b.cells()) == f(e)
+    assert len(e) > 50

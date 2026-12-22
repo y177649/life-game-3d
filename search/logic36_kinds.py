@@ -13,7 +13,7 @@ import logic36_r110 as R
 import logic36_r110_proof as PF
 from logic36_circuit import GP, OR, P, V, X, Z, orient_off
 
-OUT = "runs/logic_3-6-5_kinds.json"
+OUT = os.environ.get("KINDS_OUT", "runs/logic_3-6-5_kinds.json")
 
 
 def base(r):
