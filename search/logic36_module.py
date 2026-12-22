@@ -19,10 +19,14 @@ from logic36_pm import check
 W = L.W; LAT = (V(0, 0, 0), V(0, 10, 0)); same = lambda a, b: set(map(tuple, a.tolist())) == set(map(tuple, b.tolist()))
 
 
-def run(c, n):
+def run(c, n, cap=12000):
+    """n 世代進める。セルが cap 個を超えたら（爆発とみなして）そこで止める。
+    _run の開番地の表は、1 世代で触るマス（セル数 × 27 以下）より大きくないと、空きを探す輪が終わらなくなる。
+    20 世代でセルが 1.5 倍まで増えても足りるように、表の大きさをセル数 × 41 以上（2^19 以上）の 2 のべきにする"""
     k = key(c)
-    while n > 0 and len(k) < 12000:
-        k = _run(k, min(n, 20), NB27, (1 << 19) - 1); n -= 20
+    while n > 0 and len(k) < cap:
+        M = (1 << max(19, int(np.ceil(np.log2(len(k) * 41 + 8192))))) - 1
+        k = _run(k, min(n, 20), NB27, M); n -= 20
     return unkey(k)
 
 
