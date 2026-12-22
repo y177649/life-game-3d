@@ -48,7 +48,9 @@ def counter_state(o, Tm, n0, log=print):
         b.step()
         if b.t % 200 < b.n:
             keep = (np.abs(b.pos[:, :2]) < REG).all(1) & (b.pos[:, 2] > zlo); b.id, b.pos = b.id[keep], b.pos[keep]
-    e = M2.run(b.cells(), end - b.t, 10**7) if end > b.t else b.cells(); sh = (Tm - end) // GP; assert (Tm - end) % PER == 0
+    e = M2.run(b.cells(), end - b.t, 10**7) if end > b.t else b.cells(); cut = lambda x: set(map(tuple, x[(x[:, 0] > -250) & (x[:, 0] < 100) & (np.abs(x[:, 1]) < 250) & (x[:, 2] > zlo + 120) & (x[:, 2] < 0)].tolist()))
+    assert cut(e) == cut(M2.run(e, GP, 10**7)), "カウンターが静かな状態に落ち着いていない"      # 48 世代で同じ形に戻るか（端の、あとから宇宙船を足していく所は除く）
+    sh = (Tm - end) // GP; assert (Tm - end) % PER == 0
     lim = {nm: max(s for t, n, s in S if n == nm) + sh for nm in inp if nm != "T"}; log("カウンター", n0, "部品の時刻", Tm, "計算した時刻", end, "セル", len(e), flush=True); return e, lim
 
 

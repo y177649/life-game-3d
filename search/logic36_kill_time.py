@@ -51,7 +51,9 @@ def grown(r, box):
     """貼り合わせに使う、広げた箱。乱れの箱に、消される宇宙船が最後に無傷でいる世代のマスと、2 本の列の交わる所（どちらの通り道のマスとも、もう 1 本の通り道から 2 マス以内になりうる範囲）を加える"""
     A, B = K.base(r); o = times(A, B, [3])[0][0].index(False) - NEAR - 1; t = B[1] + P * np.dot((A[2] - B[2]) * np.abs(V(*B[0])), V(*B[0])) / 15; y = PF.ship(B, 0, int(np.floor(t)) + o); ia, ib = R.ax(A[0]), R.ax(B[0]); ic = 3 - ia - ib; C = np.zeros((2, 3), np.int64)
     C[:, ia] = B[2][ia] + PF.WA - 2, B[2][ia] + PF.WB + 2; C[:, ib] = A[2][ib] + PF.WA - 2, A[2][ib] + PF.WB + 2; C[:, ic] = min(A[2][ic], B[2][ic]) + PF.WA, max(A[2][ic], B[2][ic]) + PF.WB
-    return [np.minimum.reduce([box[0], y.min(0), C[0]]).tolist(), np.maximum.reduce([box[1], y.max(0), C[1]]).tolist()]
+    lo, hi = np.minimum.reduce([box[0], y.min(0), C[0]]), np.maximum.reduce([box[1], y.max(0), C[1]]); d = V(*B[0])
+    rear = min(int((PF.ship(B, 0, int(np.floor(t)) + o + k) @ d).min()) for k in range(1, 2 * P + 1)); assert rear >= min(int(lo @ d), int(hi @ d)), ("消えたあとの予定の線が、箱の手前へ出る", r)      # 後ろの端は周期の中で 1 マス戻る。消えなかったとして飛び続けても、この箱の手前の端より後ろへは行かないか
+    return [lo.tolist(), hi.tolist()]
 
 
 GROWN = "runs/logic_3-6-5_kind_boxes.json"
