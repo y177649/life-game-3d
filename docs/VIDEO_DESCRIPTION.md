@@ -1,6 +1,8 @@
-# 解説動画の説明文（下書き。未公開）
+# 動画の説明文
 
-公開するかどうかと、公開する場所は、作者が決める。動画は `search/results/video/explain_1plus1.mp4`（git の外）。
+**12月23日、GitHub のリリースに 2 本とも置いた**：https://github.com/y177649/life-game-3d/releases/tag/video-1plus1
+
+YouTube などへ出すかどうかは、作者が決める（下はそのときの下書き）。動画は `search/results/video/explain_1plus1.mp4`（git の外）。
 
 **題名の案**
 

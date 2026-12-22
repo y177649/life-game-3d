@@ -90,7 +90,7 @@ class Quiet:
 def start(o, D, n0, log=print):
     """(盤面, 始まりの時刻, 銃の場所)"""
     L, kill, N = D["L"], D["kill"], D["N"]; bad, s, G = check(o, D); log("間隔の検査", "★ 合格" if not bad else bad[:5], s, flush=True); assert not bad
-    Q = Quiet(D); Q.check(); hit = min(L[b][1] + P * kb for a, ka, b, kb, m in kill if a == "START"); T0 = int(hit) - 800; ev = {n: [] for n in L}; mid = {n: set() for n in L}; C, NM = [], []; b = Board(); b.t = T0
+    Q = Quiet(D); Q.check(); hit = min(L[b][1] + P * kb + GP * m for a, ka, b, kb, m in kill if a == "START"); T0 = int(hit) - 800; ev = {n: [] for n in L}; mid = {n: set() for n in L}; C, NM = [], []; b = Board(); b.t = T0
     for a, ka, c, kb, m in kill:
         ev[a].append(ka); ev[c].append(kb)
     pre = lambda n, s: (T0 - L[n][1] - GP * s) / P                          # 時刻 T0 に枠 s がいる場所

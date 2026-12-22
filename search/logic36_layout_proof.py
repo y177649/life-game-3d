@@ -8,6 +8,7 @@
  1c. カウンターの列と、±1 の型（空ける枠）が、検査した部品とまったく同じか
  1d. 置き方に書かれた衝突の場所（ka, kb）が、列の位置から決まる場所と合っているか。どの列でも、消される場所がすべて、ほかの列を消す場所より手前か
  0. 1 コマの枠数 N が 400 以上か（補題 4 の仮定）。命令表に出るカウンターと、部品の置き場所の一覧（base）と、カウンターの一覧（regs）が合うか。カウンターの列の名前を持つ列は、どれも検査した部品の列か
+ 0b. 配線の書き方（logic36_logic.py の wiring）：決まった項目だけか、値が整数か、中継の元をたどれるか、カウンターの中の列が衝突の表に出ないか
  4. 衝突の箱が、当事者でない列や、ほかの箱と離れているか。同じ列の上の衝突どうしも離れているか
 usage: python -X utf8 logic36_layout_proof.py DIR 置き方.pkl"""
 import json
@@ -21,7 +22,7 @@ import logic36_r110 as R
 import logic36_r110_proof as PF
 from logic36_circuit import GP, OR, V
 from logic36_compile import module
-from logic36_logic import read_layout
+from logic36_logic import read_layout, wiring
 
 INF = 10**8; WA, WB = PF.WA, PF.WB
 
@@ -50,14 +51,16 @@ def splash(o):
 
 
 def check(o, D, guns=None, log=print):
-    kinds = json.load(open(K.OUT)); T = K.table(kinds["kinds"]); L, kill = D["L"], D["kill"]; nm = list(L); PART = {"T", "A0", "A1", "W0", "W1", "W2"}; bad = []
+    kinds = json.load(open(K.OUT)); T = K.table(kinds["kinds"]); L, kill = D["L"], D["kill"]; nm = list(L); PART = {"T", "A0", "A1", "W0", "W1", "W2"}; bad = wiring(D)
+    if bad:
+        return bad, {}, {}
     reg = lambda n: n.split(".")[1] if "." in n and (n.split(".")[0] in PART or n[0] in "LK") else None      # カウンターの部品の列なら、その番号
     inner = lambda n: n[0] in "LK" and "." in n                              # カウンターの中の銃の列（銃は部品の計算に入っている）
     if D["N"] < 400:                                                        # 0. 補題 4・6 が使う条件
         bad.append(("コマの枠数", D["N"]))
     if not {i[1] for i in D["prog"]} <= set(D["regs"]) or set(D["regs"]) != set(D["base"]):
         bad.append(("カウンターの一覧", sorted(D["regs"]), sorted(D["base"])))
-    _, inp, own, pat = module(o); part = {**inp, **own}; bad += [("カウンターにない列", n) for n in nm if reg(n) and (n.split(".")[0] not in part or reg(n) not in {str(r) for r in D["base"]})]
+    _, inp, own, pat = module(o); part = {**inp, **own}; bad += [("カウンターにない列", n) for n in nm if reg(n) and n not in {f"{p}.{r}" for p in part for r in D["base"]}]
     LO, HI = (np.array(v) for v in zip(*(prism(L[n]) for n in nm))); ix = {n: i for i, n in enumerate(nm)}; pair = {(a, b) for a, _, b, _, _ in kill} | {(b, a) for a, _, b, _, _ in kill}
     for i, n in enumerate(nm):                                              # 2. 列どうし
         for j in near(LO[i], HI[i], LO, HI):
@@ -106,7 +109,7 @@ def check(o, D, guns=None, log=print):
     for n in nm:                                                            # 3. 銃：芯の箱は、置いた点から進む向きに -51〜22、横に -2〜7（logic36_gun_boxes.py）。向きによる裏返しも含むよう、-72〜34、±12 で調べる
         if inner(n):
             continue
-        d, t, q = L[n]; i = R.ax(d); k0 = min([k for a, ka, b, kb, m in kill for k in ([ka] if a == n else []) + ([kb] if b == n else [])] or [-20]); lim = D.get("top", {}).get(n, k0) - 4
+        d, t, q = L[n]; i = R.ax(d); k0 = min([k for a, ka, b, kb, m in kill for k in ([ka] if a == n else []) + ([kb] if b == n else [])] or [-20]); lim = k0 - 4
         for g in range(lim, lim - 400, -1):
             c = np.asarray(q) + 15 * g * V(*d); e = c - 60 * V(*d); c = c + 22 * V(*d); lo, hi = np.minimum(c, e) - 12, np.maximum(c, e) + 12
             if any(nm[j] != n for j in near(lo, hi, LO, HI)) or any(np.maximum(lo - x[3], x[2] - hi).max() < 3 for x in E) or any(np.maximum(lo - x[1], x[0] - hi).max() < 3 for x in G.values()):

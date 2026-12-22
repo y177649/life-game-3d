@@ -111,6 +111,29 @@ def reference(prog, start, steps):
     return c, out, j
 
 
+RELAY = lambda n: n[0] in "rgIJ"                                             # 中継と引き込み口の列
+
+
+def wiring(D):
+    """配線の書き方の検査（論理式に戻す前に行う）：配置の項目が決まったものだけか。時刻・位置・枠が整数か。
+    中継は、ちょうど 1 本に消され、どこかの列を消し、たどると中継でない列に着くか（輪がないか）。カウンターの中の列 K・L は、衝突の表に出ないか"""
+    bad = [("余分な項目", k) for k in set(D) - {"L", "kill", "N", "prog", "base", "pat", "regs", "ev"}]; whole = lambda v: all(float(x) == int(x) and abs(x) < 10 ** 7 for x in np.ravel(np.asarray(v, dtype=object)))
+    bad += [("整数でない値", n) for n, (d, t, q) in D["L"].items() if not (whole(t) and whole(q) and whole(d) and sorted(abs(int(x)) for x in d) == [0, 0, 1])] + [("整数でない値", k[0], k[2]) for k in D["kill"] if not whole(k[4])] + [("整数でない値", r) for r, (Q, t) in D["base"].items() if not (whole(Q) and whole(t))]
+    bad += [("列のない衝突", k[0], k[2]) for k in D["kill"] if k[0] not in D["L"] or k[2] not in D["L"]] + [("枠のずれがコマの倍数でない", k[0], k[2]) for k in D["kill"] if k[4] % D["N"]]
+    bad += [("カウンターの中の列の衝突", k[0], k[2]) for k in D["kill"] if any(n[0] in "LK" and "." in n for n in (k[0], k[2]))]; by, src = {}, {k[0] for k in D["kill"]}
+    for k in D["kill"]:
+        by.setdefault(k[2], []).append(k[0])
+    for n in filter(RELAY, D["L"]):
+        x, seen = n, set()
+        while RELAY(x) and x not in seen and len(by.get(x, [])) == 1:
+            seen.add(x); x = by[x][0]
+        if RELAY(x):
+            bad.append(("中継の元", n))
+        if n not in src:
+            bad.append(("どこにもつながらない中継", n))
+    return bad
+
+
 def equations(D):
     """配線を論理式に戻す。列 b の値（コマ f）= どの消す列 a のコマ f - 遅れ も「なし」であること（NOR）。
     名前が r・g・I・J で始まる列（中継と引き込み口）は 1 本だけに消される否定なので、たどって消す。
@@ -118,7 +141,7 @@ def equations(D):
     K = {}
     for a, ka, b, kb, m in D["kill"]:
         assert m % D["N"] == 0; K.setdefault(b, []).append((a, m // D["N"]))
-    relay = lambda n: n[0] in "rgIJ"
+    relay = RELAY
 
     def trace(a, w, inv):
         while relay(a):
@@ -150,8 +173,11 @@ def design(D):
 
 
 def netlist(D):
-    """配線の論理式が設計と同じか。どの列でも、消される場所がすべて、ほかの列を消す場所より手前か"""
-    E, W = equations(D), design(D); bad = [(n, E.get(n), W.get(n)) for n in set(E) | set(W) if E.get(n) != W.get(n)]; kb, ka = {}, {}
+    """配線の論理式が設計と同じか。列の名前に、設計にないものや、足りないものがないか。どの列でも、消される場所がすべて、ほかの列を消す場所より手前か"""
+    if wiring(D):
+        return wiring(D)
+    E, W = equations(D), design(D); part = lambda n: "." in n and (n[0] in "LK" or n.split(".")[0] in INS + ("T",)); names = set(W) | {a for v in W.values() for a, _, _ in v}      # 部品の列（part）の過不足は logic36_layout_proof.py が見る
+    bad = [("設計にない列", n) for n in D["L"] if not RELAY(n) and not part(n) and n not in names] + [("ない列", n) for n in names if n not in D["L"]] + [(n, E.get(n), W.get(n)) for n in set(E) | set(W) if E.get(n) != W.get(n)]; kb, ka = {}, {}
     for a, x, b, y, m in D["kill"]:
         ka.setdefault(a, []).append(x); kb.setdefault(b, []).append(y)
     bad += [("順番", n) for n in ka if n in kb and max(kb[n]) >= min(ka[n])]

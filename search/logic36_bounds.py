@@ -75,4 +75,10 @@ if __name__ == "__main__":
         far = {n: 160 if n in ("T", "A0", "A1") else 60 + abs(int(q[R.ax(v)])) for n, (v, _, q) in inp.items()}; return min(int(inp[n][1] + GP * min(g) - far[n] / .75) for n, g in gaps.items()), max(int(inp[n][1] + GP * max(g)) for n, g in gaps.items()) + tail
     w = {s: window({n: [x + OPW for x in v] for n, v in pat[s].items() if v}, 3600) for s in "+-"}; w["T"] = window({"T": [0]}, 1500 - GP); q = LIMIT["静か"]; ok = max(w["+"][1], w["-"][1]) <= q["op"] and min(w["+"][0], w["-"][0]) >= q["始まり"] and w["T"][0] >= q["判定の始まり"] and w["T"][1] <= q["判定"]; allok &= ok
     print("5. コマの始まりから、違う枠が入り始める時刻と、静かな状態に戻った時刻：+1", w["+"], "-1", w["-"], "、判定（戻るのは、次のコマの始まりから）", w["T"], "★" if ok else "超える")
+    dv, ta, qa = inp["T"]; bl = np.array(L.D["block"], np.int64); e, n = bl.copy(), 0       # 6. 数 0 の静物に判定の宇宙船が続けて当たっても、静物の 4 セルは毎世代そのまま（止まったあと、答えを読む時のため）
+    for s in range(12):
+        e = np.concatenate([e, SH[dv].at(-160) + qa])
+        for _ in range(GP):
+            e = M2.run(e, 1, 200000); n += {tuple(x) for x in bl.tolist()} <= {tuple(x) for x in e.tolist()}
+    ok = n == 12 * GP; allok &= ok; print("6. 判定の宇宙船が 12 隻続けて来る間、数 0 の静物の 4 セルが生きている世代", n, "/", 12 * GP, "★" if ok else "変わる")
     print("★ 合格" if allok else "不合格")

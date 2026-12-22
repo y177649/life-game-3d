@@ -2,7 +2,7 @@
 usage: python -X utf8 logic36_verify.py [short|long]
   short（数分）：論理式、間隔（わざと壊した配置が不合格になることも）、文書に書いた数、配線の補題
   long（数時間）：short に加えて、銃 48 通り、衝突 731 種類（runs/ の結果を使わず、始めから）、消える時刻、カウンター（+1・-1・判定）、1+1 を丸ごと動かして止まった合図を見る
-結果は results/verify/ に書く。1 つでも不合格なら、終了コードが 1 になる"""
+結果は results/verify/（環境変数 OUT で変えられる）に書く。1 つでも不合格なら、終了コードが 1 になる"""
 import json
 import os
 import re
@@ -13,7 +13,7 @@ import time
 
 import numpy as np
 
-DIR = "runs/logic36_parts"; OUT = "results/verify"; LAYOUTS = {n: f"runs/logic_3-6-5_{n}.json.gz" for n in ("u22_layout", "move_layout", "double_layout", "addmachine_layout", "addmachine_layout_b")}
+DIR = "runs/logic36_parts"; OUT = os.environ.get("OUT", "results/verify"); LAYOUTS = {n: f"runs/logic_3-6-5_{n}.json.gz" for n in ("u22_layout", "move_layout", "double_layout", "addmachine_layout", "addmachine_layout_b")}
 
 
 def layouts(o=DIR, names=LAYOUTS):
@@ -63,7 +63,19 @@ def broken(o=DIR):
 
     def extra(E):                                                           # カウンター 0 の列のような名前の、部品にない列
         E["L"]["K9_9.0"] = E["L"]["T.0"]
-    for nm, f in (("カウンターが一覧にない", lost), ("カウンターの一覧が空で、型もちがう", empty), ("1 コマが 300 枠", small), ("カウンターの中に、部品にない列", extra), ("消す枠を 1 つ変える", slot), ("型を 3 枠ずらす", pattern), ("衝突の場所の書きまちがい", place), ("カウンターどうしが近い", twin), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
+
+    def alias(E):                                                           # カウンター 0 の部品のような名前の列が、静物へ向かう列を横切る
+        E["L"]["T.0.x"] = ((0, 1, 0), E["base"][0][1] + 7, np.array(E["base"][0][0]) + [0, 0, -60])
+
+    def option(E):
+        E["top"] = {"S0": 10**4}
+
+    def dangling(E):                                                        # どこにもつながらない中継が、カウンターの中の列に当たる
+        E["L"]["r_x"] = ((1, 0, 0), 161882, np.array([-210, -124, 79])); E["kill"].append(("K0_3.0", -14, "r_x", 0, 0))
+
+    def loop(E):                                                            # 2 本の中継が、互いを消す
+        a, ka, b, kb, m = next(k for k in E["kill"] if k[2] == relay); E["kill"] = [k for k in E["kill"] if k[2] != relay] + [(relay, ka, relay, kb, m)]
+    for nm, f in (("部品のような名前の列", alias), ("決まっていない項目", option), ("どこにもつながらない中継", dangling), ("中継の輪", loop), ("カウンターが一覧にない", lost), ("カウンターの一覧が空で、型もちがう", empty), ("1 コマが 300 枠", small), ("カウンターの中に、部品にない列", extra), ("消す枠を 1 つ変える", slot), ("型を 3 枠ずらす", pattern), ("衝突の場所の書きまちがい", place), ("カウンターどうしが近い", twin), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
         E = copy.deepcopy(D); f(E); r[nm] = {x[0] for x in check(o, E)[0]}
     return r
 

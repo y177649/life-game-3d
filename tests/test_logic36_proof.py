@@ -20,7 +20,7 @@ def test_layout_passes(name):
 
 
 def test_broken_layouts_are_found():
-    r = VF.broken(); assert len(r) == 11 and all(r.values()), r
+    r = VF.broken(); assert len(r) == 15 and all(r.values()), r
 
 
 @pytest.mark.parametrize("start,ops", [([1, 1], ["-0", "+1"]), ([2, 0], ["-0", "+1", "-0", "+1"])])
