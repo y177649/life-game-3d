@@ -50,6 +50,7 @@ def counter_state(o, Tm, n0, log=print):
             keep = (np.abs(b.pos[:, :2]) < REG).all(1) & (b.pos[:, 2] > zlo); b.id, b.pos = b.id[keep], b.pos[keep]
     e = M2.run(b.cells(), end - b.t, 10**7) if end > b.t else b.cells(); cut = lambda x: set(map(tuple, x[(x[:, 0] > -250) & (x[:, 0] < 100) & (np.abs(x[:, 1]) < 250) & (x[:, 2] > zlo + 120) & (x[:, 2] < 0)].tolist()))
     assert cut(e) == cut(M2.run(e, GP, 10**7)), "カウンターが静かな状態に落ち着いていない"      # 48 世代で同じ形に戻るか（端の、あとから宇宙船を足していく所は除く）
+    top = e[(np.abs(e[:, :2] - [0, 5]).max(1) < 45) & (e[:, 2] > -100)]; assert M2.same(top, B + [0, 0, 15 * n0]), "静物のまわりに、静物のほかのセルがある"      # 正しくない静かな状態（ごみが残る）でないか
     sh = (Tm - end) // GP; assert (Tm - end) % PER == 0
     lim = {nm: max(s for t, n, s in S if n == nm) + sh for nm in inp if nm != "T"}; log("カウンター", n0, "部品の時刻", Tm, "計算した時刻", end, "セル", len(e), flush=True); return e, lim
 
@@ -89,10 +90,10 @@ class Quiet:
                 assert np.array_equal(v, self.alive(n, 1e9)), n
 
 
-def start(o, D, n0, log=print):
-    """(盤面, 始まりの時刻, 銃の場所)"""
+def start(o, D, n0, log=print, lead=800):
+    """(盤面, 始まりの時刻, 銃の場所)。始まりの時刻は、START が最初の衝突の場所を通る lead 世代前"""
     bad = check(o, D)[0]; D = D if bad else settle(D); L, kill, N = D["L"], D["kill"], D["N"]; bad, s, G = (bad, None, None) if bad else check(o, D); log("間隔の検査", "★ 合格" if not bad else bad[:5], s, flush=True); assert not bad
-    Q = Quiet(D); Q.check(); hit = min(L[b][1] + P * kb + GP * m for a, ka, b, kb, m in kill if a == "START"); T0 = int(hit) - 800; ev = {n: [] for n in L}; mid = {n: set() for n in L}; C, NM = [], []; b = Board(); b.t = T0
+    Q = Quiet(D); Q.check(); hit = min(L[b][1] + P * kb + GP * m for a, ka, b, kb, m in kill if a == "START"); T0 = int(hit) - lead; ev = {n: [] for n in L}; mid = {n: set() for n in L}; C, NM = [], []; b = Board(); b.t = T0
     for a, ka, c, kb, m in kill:
         ev[a].append(ka); ev[c].append(kb)
     pre = lambda n, s: (T0 - L[n][1] - GP * s) / P                          # 時刻 T0 に枠 s がいる場所

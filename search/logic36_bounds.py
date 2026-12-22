@@ -7,6 +7,7 @@
  5. カウンター：操作のコマの始まりから測って、静かな状態と違う枠が初めて部品に入る時刻と、静かな状態に戻ったと確かめた時刻（補題 4：操作どうしは重ならない）
  6. 判定の宇宙船が続けて当たっても、数 0 の静物の 4 セルは毎世代生きている（答えの読み方）
  7・8. 宇宙船のすき間と前の端、カウンターの中のものに近づく範囲（補題 1 の貼り合わせ）
+9. カウンターの出口（logic36_module_proof.py の EXIT）が、部品のほかの列や乱れの箱より先にあるか（補題 4：出口より先には無傷の宇宙船だけ）
 文書に書いた数（この中の LIMIT）を超えたら不合格にする。
 usage: python -X utf8 logic36_bounds.py DIR"""
 import json
@@ -22,6 +23,7 @@ from logic36 import GP, P
 from logic36_circuit import SH, V, Z
 from logic36_compile import OPW, module
 from logic36_layout_proof import BOXES, prism, splash
+from logic36_module_proof import EXIT
 
 LIMIT = dict(枠=3, 衝突の間=45, 横=(-12, 17), 枠の範囲={"+": (27, 209), "-": (30, 144)}, 通る={"+": (140, 209.5), "-": (140, 143.5)}, 反応=((-3, -2, -31), (8, 17, 33)), 終わり=18, 高さの差=10, 静か=dict(op=11052, 始まり=1117, 判定の始まり=-213, 判定=1452))
 
@@ -92,4 +94,9 @@ if __name__ == "__main__":
                 v += [(int(x) - int(qn[i])) * sg for x in (max(a[i], c[i]) - 3, min(b[i], e[i]) + 3)]
         far[n] = (min(v), max(v))
     ok = min(v[0] for v in far.values()) >= -150 and far["T"][1] <= 150; allok &= ok; print("8. 入り口と判定の列が、カウンターの中のものに近づく範囲（マス）", far, "★" if ok else "超える")
+    last = {}                                                               # 9. 出口（logic36_module_proof.py の EXIT）は、どの列でも、部品のほかの列や乱れの箱より先にあるか
+    for n, (d, t, qn) in A.items():
+        if n[0] != "L":
+            a, b = prism(A[n]); i = R.ax(d); sg = int(np.sum(d)); last[n] = max((int(x) - int(qn[i])) * sg for c, e in [prism(A[m]) for m in A if m != n] + splash(o) if np.maximum(c - b, a - e).max() < 3 for x in (max(a[i], c[i]) - 3, min(b[i], e[i]) + 3))
+    ok = all(v <= EXIT.get(n, EXIT["K"]) for n, v in last.items()); allok &= ok; print("9. 部品のほかのものに 3 マス未満に近づく、いちばん先の所（マス）", last, "★ 出口はその先" if ok else "超える")
     print("★ 合格" if allok else "不合格")
