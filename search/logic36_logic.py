@@ -30,18 +30,26 @@ def go(ev, alive, lo, cnt, tline, hit):
                 alive[tline[b], s - lo] = False
 
 
+def phases(D):
+    """計算する枠（コマの中の番号 φ）。どの衝突も枠を N の倍数しかずらさないので、φ の違う枠どうしは、カウンターを通してしか関わらない。
+    型に出てくる φ と、出てこない φ の代表（コマの初め・終わり・±1 の前後）だけでよい"""
+    assert all(m % D["N"] == 0 for *_, m in D["kill"]); N = D["N"]
+    return np.array(sorted({0, 1, OPW - 1, OPW + CLEAR, N // 2, N - 1} | {OPW + s for p in D["pat"].values() for v in p.values() for s in v}))
+
+
 def simulate(D, start, F):
-    N, L = D["N"], D["L"]; nm = list(L); ix = {n: i for i, n in enumerate(nm)}; lo, hi = -3 * N, N * F; alive = np.ones((len(nm), hi - lo), bool); S = np.arange(lo, hi); f0 = {"+": 1, "-": -1}
+    """枠の番号は、詰めた番号（コマ × K + φ の順番）で持つ。時刻は本当の枠から出す"""
+    N0, L = D["N"], D["L"]; PH = phases(D); N = len(PH); real = lambda i: N0 * np.floor_divide(i, N) + PH[np.mod(i, N)]; pos = {int(v): i for i, v in enumerate(PH)}; nm = list(L); ix = {n: i for i, n in enumerate(nm)}; lo, hi = -3 * N, N * F; alive = np.ones((len(nm), hi - lo), bool); S = np.arange(lo, hi); f0 = {"+": 1, "-": -1}
     for n in nm:                                                            # 型の輪は、前からずっと型を持っている（1 周目だけ直接入れる）
         if n[0] == "R" and n[1] != "'":
-            alive[ix[n], :N] = np.isin((S[:N]) % N, (np.array(D["pat"][n[-1]][n[1:-1]]) + OPW) % N)
+            alive[ix[n], :N] = np.isin(PH, np.array(D["pat"][n[-1]][n[1:-1]]) + OPW)
     alive[ix["U0"], (S >= 0) & (S < N)] = False                              # はじめの状態：0 番の命令、コマ 0
     E = []
     for a, ka, b, kb, m in D["kill"]:
-        t = L[b][1] + GP * S + P * kb; E.append(np.c_[t, np.full(len(S), ix[a]), np.full(len(S), ix[b]), S, np.full(len(S), m)])
+        t = L[b][1] + GP * real(S) + P * kb; E.append(np.c_[t, np.full(len(S), ix[a]), np.full(len(S), ix[b]), S, np.full(len(S), m // N0 * N)])
     tl = np.array([ix[f"T.{r}"] for r in D["regs"]])
     for i, r in enumerate(D["regs"]):
-        E.append(np.c_[L[f"T.{r}"][1] + GP * S + P * 3, np.full(len(S), -1), np.full(len(S), i), S, np.zeros(len(S), int)])
+        E.append(np.c_[L[f"T.{r}"][1] + GP * real(S) + P * 3, np.full(len(S), -1), np.full(len(S), i), S, np.zeros(len(S), int)])
     E = np.concatenate(E); E = E[np.argsort(E[:, 0], kind="stable")]; cnt = np.array(start, np.int64)
     # ±1 は、入り口の空きの枠がそろってから数を変える。入り口は上流で決まるので、1 コマずつ進めて調べる
     log, ops, p, hit = [], [], 0, np.zeros((len(tl), hi - lo), bool); pend = []
@@ -51,12 +59,12 @@ def simulate(D, start, F):
         q = int(np.searchsorted(E[:, 0], upto)); go(E[p:q, 1:], alive, lo, cnt, tl, hit); p = q
     for f in range(-2, F):
         for i, r in enumerate(D["regs"]):
-            pend.append((L[f"T.{r}"][1] + GP * (N * f + OPW + CLEAR + 30), i, r, f))   # コマ f の ±1 が終わる時刻
+            pend.append((L[f"T.{r}"][1] + GP * (N0 * f + OPW + CLEAR + 30), i, r, f))   # コマ f の ±1 が終わる時刻
     for r in D["regs"]:                                                     # この時刻には、入り口の列を消す衝突がコマ f の型の分まで済んでいる
         assert all(kb < 0 for a, ka, b, kb, m in D["kill"] if b[-len(r_ := f".{r}"):] == r_ and b[0] in "TAW")
     for t, i, r, f in sorted(pend):
         run(t); a, b = N * f - lo, N * (f + 1) - lo; gap = {n: tuple(np.flatnonzero(~alive[ix[f"{n}.{r}"], a:b]).tolist()) for n in INS}
-        op = [o for o, pt in D["pat"].items() if all(gap[n] == tuple(x + OPW for x in pt[n]) for n in INS)] if any(gap.values()) else [""]
+        op = [o for o, pt in D["pat"].items() if all(gap[n] == tuple(pos[x + OPW] for x in pt[n]) for n in INS)] if any(gap.values()) else [""]
         if len(op) != 1:
             raise RuntimeError(f"コマ {f} カウンター {r}：型と違う空き {({n: g[:6] for n, g in gap.items()})}")
         if op[0]:
@@ -90,9 +98,70 @@ def reference(prog, start, steps):
     return c, out, j
 
 
+def equations(D):
+    """配線を論理式に戻す。列 b の値（コマ f）= どの消す列 a のコマ f - 遅れ も「なし」であること（NOR）。
+    名前が r・g・I・J で始まる列（中継と引き込み口）は 1 本だけに消される否定なので、たどって消す。
+    返り値：{列: {(元の列, 否定の回数の偶奇, 遅れ)}}：偶奇 0 なら「元の列がある」と消え、1 なら「元の列がない」と消える"""
+    K = {}
+    for a, ka, b, kb, m in D["kill"]:
+        assert m % D["N"] == 0; K.setdefault(b, []).append((a, m // D["N"]))
+    relay = lambda n: n[0] in "rgIJ"
+
+    def trace(a, w, inv):
+        while relay(a):
+            assert len(K[a]) == 1, a; a, x = K[a][0]; w += x; inv ^= 1
+        return a, inv, w
+    return {b: {trace(a, w, 0) for a, w in v} for b, v in K.items() if not relay(b)}
+
+
+def design(D):
+    """命令表から決まる、あるべき論理式（logic36_compile.py のはじめの説明）"""
+    E = {}; add = lambda b, a, w=0, inv=0: E.setdefault(b, set()).add((a, inv, w)); INS_ = ("A0", "A1", "W0", "W1", "W2"); regs, prog, pat = D["regs"], D["prog"], D["pat"]
+    for r in regs:
+        add(f"T.{r}", f"NT{r}"); add(f"NQ{r}", f"T.{r}")
+        for l in INS_:
+            add(f"{l}.{r}", f"X{l}.{r}"); add(f"X{l}.{r}", f"NSEL{r}"); add(f"X{l}.{r}", f"NC{l}")
+    for s in {"+" if i[0] == "inc" else "-" for i in prog}:
+        for l in INS_:
+            if pat[s][l]:
+                add(f"R'{l}{s}", f"R{l}{s}"); add(f"R{l}{s}", f"R'{l}{s}", 1); add(f"D{l}{s}", f"R'{l}{s}"); add(f"D{l}{s}", f"NOP{s}"); add(f"NC{l}", f"D{l}{s}")
+    for j, i in enumerate(prog):
+        add(f"S{j}", f"U{j}"); r = i[1]
+        if i[0] == "inc":
+            add(f"NSEL{r}", f"S{j}"); add("NOP+", f"S{j}"); i[2] != "H" and add(f"U{i[2]}", f"S{j}", 1)
+        else:
+            add(f"NT{r}", f"S{j}"); add(f"V{j}", f"U{j}"); add(f"V{j}", f"NQ{r}"); add(f"Z{j}", f"U{j}"); add(f"Z{j}", f"T.{r}"); add(f"NSEL{r}", f"V{j}", 1); add("NOP-", f"V{j}", 1)
+            i[3] != "H" and add(f"U{i[3]}", f"V{j}", 2); i[2] != "H" and add(f"U{i[2]}", f"Z{j}", 1)
+    return E
+
+
+def netlist(D):
+    """配線の論理式が設計と同じか。どの列でも、消される場所がすべて、ほかの列を消す場所より手前か"""
+    E, W = equations(D), design(D); bad = [(n, E.get(n), W.get(n)) for n in set(E) | set(W) if E.get(n) != W.get(n)]; kb, ka = {}, {}
+    for a, x, b, y, m in D["kill"]:
+        ka.setdefault(a, []).append(x); kb.setdefault(b, []).append(y)
+    bad += [("順番", n) for n in ka if n in kb and max(kb[n]) >= min(ka[n])]
+    bad += [("判定の前後", n) for n in ka if n[:2] == "T." and min(ka[n]) < 20] + [("入り口", n) for n in kb if n.split(".")[0] in INS + ("T",) and max(kb[n]) > -20]; return bad
+
+
+def trace_of(log):
+    """記録から、実行された命令の列を取り出す：コマの順の (操作, カウンター)"""
+    return [(x[2], x[1]) for x in sorted(log, key=lambda x: x[0]) if x[2]]
+
+
 if __name__ == "__main__":
     D = pickle.load(open(sys.argv[1], "rb")); st = [int(x) for x in sys.argv[2].split(",")]; c, log = simulate(D, st, int(sys.argv[3]))
     for x in log:
         if x[2] or x[4] or x[5]:
             print("コマ", x[0], "カウンター", x[1], "操作", x[2] or "なし", "数", x[3], "状態", x[4], "途中の状態" if x[5] else "", x[5] or "")
-    r = reference(D["prog"], st, 1000); print("回路の答え", c, "命令表の答え", r[0], "止まった" if r[2] == "H" else "", "一致" if c == r[0] else "★違う")
+    c2, ops, j, n = list(st), [], 0, 0
+    while j != "H" and len(ops) < len(trace_of(log)):                       # 命令表のほうの ±1 の列
+        i = D["prog"][j]; r = i[1]
+        if i[0] == "inc":
+            c2[r] += 1; ops.append(("+", r)); j = i[2]
+        elif c2[r]:
+            c2[r] -= 1; ops.append(("-", r)); j = i[3]
+        else:
+            j = i[2]
+        n += 1
+    print("±1 の回数", len(ops), "命令", n, "数", c, c2, "★ 一致" if ops == trace_of(log) and c == c2 else "違う"); b = netlist(D); print("配線の論理式", "★ 設計と同じ" if not b else f"違う {b[:5]}", "列", len(D["L"]))

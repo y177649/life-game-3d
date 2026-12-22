@@ -45,7 +45,8 @@ def splash(o):
 
 
 def check(o, D, guns=None, log=print):
-    kinds = json.load(open(K.OUT)); T = K.table(kinds["kinds"]); L, kill = D["L"], D["kill"]; nm = list(L); reg = lambda n: n.split(".")[1] if "." in n else None; bad = []
+    kinds = json.load(open(K.OUT)); T = K.table(kinds["kinds"]); L, kill = D["L"], D["kill"]; nm = list(L); PART = {"T", "A0", "A1", "W0", "W1", "W2"}; bad = []
+    reg = lambda n: n.split(".")[1] if "." in n and (n.split(".")[0] in PART or n[0] in "LK") else None      # カウンターの部品の列なら、その番号
     inner = lambda n: n[0] in "LK" and "." in n                              # カウンターの中の銃の列（銃は部品の計算に入っている）
     LO, HI = (np.array(v) for v in zip(*(prism(L[n]) for n in nm))); ix = {n: i for i, n in enumerate(nm)}; pair = {(a, b) for a, _, b, _, _ in kill} | {(b, a) for a, _, b, _, _ in kill}
     for i, n in enumerate(nm):                                              # 2. 列どうし
@@ -65,7 +66,7 @@ def check(o, D, guns=None, log=print):
     for r, (Q, t) in D["base"].items():                                     # カウンターの乱れの箱
         for lo, hi in splash(o):
             E.append((f".{r}", f".{r}", lo + np.array(Q), hi + np.array(Q)))
-    own = lambda n, e: n in e[:2] or (e[0][0] == "." and "." in n and n.endswith(e[0]))
+    own = lambda n, e: n in e[:2] or (e[0][0] == "." and reg(n) == e[0][1:])
     for e in E:                                                             # 4. 衝突の箱と列
         bad += [("箱と列", e[:2], nm[j]) for j in near(e[2], e[3], LO, HI) if not own(nm[j], e)]
     for i, e in enumerate(E):

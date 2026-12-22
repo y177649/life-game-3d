@@ -37,17 +37,19 @@ def spread(S, L, rng, cap=400):
 
 
 def paths(a, b):
-    """a から b までの中継の向き（偶数台）。はじめの 2 台は a と直角の 2 つの軸、終わりの 2 台は b と直角の 2 つの軸を向き、6 方向をすべて含む"""
-    import itertools
-    perp = lambda u, v: np.dot(u, v) == 0; ax = lambda u: [abs(x) for x in u].index(1)
-    for n in (6, 8):
-        rng = np.random.default_rng(0)
-        for _ in range(200000):
-            s = [a]
-            for _ in range(n):
-                c = [d for d in DD if perp(d, s[-1])]; s.append(c[rng.integers(4)])
-            if perp(s[-1], b) and set(s[1:]) == set(DD) and ax(s[2]) != ax(a) and ax(s[-2]) != ax(b):
-                return s[1:]
+    """a から b までの中継の向き（偶数台）。続く 3 本の軸がいつも互いに違う（x, y, z を順に回る）道だけを使い、中継の中に 6 方向をすべて含む。
+    こうすると、続く 2 つの衝突が同じ高さ（2 本に直角な軸の座標）を共有せず、どの中継の高さも区間の長さで動かせる"""
+    ax = lambda u: [abs(x) for x in u].index(1); rng = np.random.default_rng(0); x, y = ax(a), ax(b)
+    for n in range(8, 16, 2):
+        for turn in (1, 2):
+            if (x + turn * (n + 1)) % 3 != y:
+                continue
+            for _ in range(2000):
+                p = []
+                for i in range(1, n + 1):
+                    d = [0, 0, 0]; d[(x + turn * i) % 3] = int(rng.choice([-1, 1])); p.append(tuple(d))
+                if all(sum(d == e for d in p[1:-1]) >= 1 for e in DD):      # 両端のほかに、6 方向がそろう
+                    return p
     return None
 
 

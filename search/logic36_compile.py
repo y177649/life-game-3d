@@ -50,25 +50,42 @@ def module(o, rec=1, it=0):
     return L, inp, own, pat
 
 
+def part_of(n):
+    """カウンターの部品の列（入り口 6 本と、中の銃の列）か"""
+    return n.split(".")[0] in ("T", "A0", "A1", "W0", "W1", "W2") or n[0] in "LK"
+
+
 class Net:
     def __init__(self, N, rng):
-        self.N, self.rng, self.L, self.o, self.kill, self.ev = N, rng, {}, {}, [], {}; self.grp = {}; self.fail = {}
+        self.N, self.rng, self.L, self.o, self.kill, self.ev = N, rng, {}, {}, [], {}; self.nb = {}
 
     def arrays(self):
-        nm = list(self.L); return nm, np.array([R.ax(self.L[n][0]) for n in nm]), np.array([self.L[n][2] for n in nm], np.int64).reshape(-1, 3)
+        nm = list(self.L); return nm, np.array([R.ax(self.L[n][0]) for n in nm], int), np.array([self.L[n][2] for n in nm], np.int64).reshape(-1, 3), np.array([part_of(n) for n in nm], bool)
 
     def free(self, new, kl):
-        """new の列（名前 → 列）が、決めた衝突 kl のほかで、どの列とも 12 マス以上離れているか（どれも無限に長い列とみなす）"""
-        nm, A, Q = self.cache; it = list(new.items()); kp = {(a, b) for a, b in kl} | {(b, a) for a, b in kl}
+        """new の列（名前 → 列）を置いてよいか。決めた衝突 kl の相手のほかは、どの列とも、2 本に直角な軸の座標が 12 以上違うこと（どれも無限に長い列とみなす）。
+        平行な列とは 2 つの軸のどちらでも違うこと（こうすると、どの列からも、あとで直角に出る道がふさがらない）。
+        例外：同じ列に同じ向きの軸でぶつかる列どうしは、その 1 つの軸だけ同じでよい。カウンターの部品の列とは、12 マス以上離れていればよい"""
+        nm, A, Q, part = self.cache; it = list(new.items()); nb = {}
+        for a, b in kl:
+            nb.setdefault(a, set()).add(b); nb.setdefault(b, set()).add(a)
+        ln = lambda n: new[n] if n in new else self.L[n]
+
+        def bad(n, a, m, b, d, loose):
+            if m in nb.get(n, ()):
+                return False
+            e = [c for c in range(3) if c != a and c != b]
+            if a != b or loose:
+                return all(d[c] for c in e)
+            c = [c for c in e if d[c]]
+            return len(c) == 2 or not any(R.ax(ln(p)[0]) != c[0] for p in nb.get(n, set()) & (nb.get(m, set()) | self.nb.get(m, set())))
         for i, (n, l) in enumerate(it):
-            a = R.ax(l[0]); D = np.abs(Q - np.asarray(l[2])) <= GAP; bad = np.zeros(len(nm), bool)
-            for b in range(3):
-                m = A == b; bad |= m & (D[:, [c for c in range(3) if c != a]].all(1) if b == a else D[:, 3 - a - b])
-            if any((n, nm[j]) not in kp for j in np.flatnonzero(bad)):
+            a = R.ax(l[0]); D = np.abs(Q - np.asarray(l[2])) <= GAP; mk = np.ones((len(nm), 3), bool); mk[:, a] = False; mk[np.arange(len(nm)), A] = False; c = np.flatnonzero((D & mk).any(1))
+            if len(c) > 40 or any(bad(n, a, nm[j], A[j], D[j], part_of(n) or part[j]) for j in c):
                 return False
             for n2, l2 in it[i + 1:]:
                 b = R.ax(l2[0]); d = np.abs(np.asarray(l[2]) - np.asarray(l2[2])) <= GAP
-                if (d[[c for c in range(3) if c != a]].all() if a == b else d[3 - a - b]) and (n, n2) not in kp:
+                if any(d[c] for c in range(3) if c != a and c != b) and bad(n, a, n2, b, d, part_of(n) and part_of(n2)):
                     return False
         return True
 
@@ -81,7 +98,7 @@ class Net:
         return all(abs(k - e) >= 5 for e in self.ev[nm])
 
     def link(self, a, ka, b, kb, m=0):                                     # a の枠 s が、b の枠 s + m を消す
-        self.kill.append((a, ka, b, kb, int(m))); self.ev[a].append(ka); self.ev[b].append(kb)
+        self.kill.append((a, ka, b, kb, int(m))); self.ev[a].append(ka); self.ev[b].append(kb); self.nb.setdefault(a, set()).add(b); self.nb.setdefault(b, set()).add(a)
 
     def gate(self, nm, src, reach=(6, 150)):
         """新しい列 nm を、src に消される銃の列として置く（枠の番号は src と同じ）"""
@@ -109,7 +126,7 @@ class Net:
         """src のコマ f の信号で、dst のコマ f + adv を消す（中継 n 台、n は偶数）"""
         m = self.o[dst] - self.o[src] + self.N * adv; wa = wa or (25 if src.startswith("T") else 6, kmax); wb = wb or (-kmax, -20 if dst[0] in "TAW" else -6); c = 0; t0 = time.time()
         for _ in range(tries):
-            for r in R.chains(self.rng, self.L[src], self.L[dst], n, wa, wb, (m,), M=20000, kmax=kmax, cap=20, stop=lambda: time.time() - t0 > sec):
+            for r in R.chains(self.rng, self.L[src], self.L[dst], n, wa, wb, (m,), M=20000, kmax=kmax, cap=20, turn=True, stop=lambda: time.time() - t0 > sec):
                 if r is None or time.time() - t0 > sec:
                     break
                 ls, ka, kb, _, ks = r; c += 1
@@ -131,13 +148,16 @@ class Net:
         why = "届く道のりの組がない"
         for trial in range(9):
             u = (self.L[b][1] - self.L[a][1] + GP * self.N * adv) / P        # 使える時間（15 マス単位の道のり）
-            for n, km in ((2, 500), (4, 500), (2, 1000), (4, 1000), (6, 1000), (4, 1500), (6, 1500), (4, 3000), (6, 3000)):
+            for n, km in ((2, 500), (4, 500), (2, 1000), (4, 1000), (6, 1000), (4, 1500), (6, 1500), (8, 1500), (2, 3000), (4, 3000), (8, 3000), (4, 6000), (6, 6000), (8, 6000)):
+                km = int(km * max(1, self.N / 4800))
                 if u / (n + 1) > km * .8 or time.time() > t_end:            # 道のりが長すぎて届かない組は飛ばす
                     continue
                 try:
                     self.route(a, b, adv, n, kmax=km, tries=1, sec=2 + trial); return n, trial, ""
                 except RuntimeError as e:
                     why = str(e)
+                    if os.environ.get("TRACE"):
+                        print("   ", trial, n, km, int(u), why, "近すぎる場所", self.ev[a], self.ev[b], round(time.time() - t_end), flush=True)
             if time.time() > t_end:
                 break
             self.cnt = getattr(self, "cnt", 0) + 1; g = f"g{self.cnt}_"
@@ -151,7 +171,7 @@ class Net:
         return None, trial, why
 
 
-STAGE = {"U": 0, "NOP": .8, "R": 1.2, "NC": 2.6, "NSEL": 3.2, "V": 6, "Z": 6}      # 列の場所 0 に来る時刻の目安（1 コマの 1/7 を 1 とする）。カウンターは 5
+STAGE = {"U": 0, "NOP": 1, "R": 2, "NC": 3, "NSEL": 4, "V": 6, "Z": 6}      # 列の場所 0 に来る時刻の目安（1 コマの 1/7 を 1 とする）。カウンターは 5
 
 
 def compile_(o, prog, N, seed, span=1500):
@@ -175,10 +195,14 @@ def compile_(o, prog, N, seed, span=1500):
     for j in range(len(prog)):
         new_gun(f"U{j}", "U"); net.gate(f"S{j}", f"U{j}")
     todo = []
-    for r in regs:
-        net.under(f"NT{r}", f"T.{r}"); net.gate(f"NQ{r}", f"T.{r}", (25, 150)); new_gun(f"NSEL{r}", "NSEL")
+    for r in regs:                                                          # 引き込み口：入り口の列を消す列 I と、それを消す列 J（値は J と同じ）
+        net.under(f"NT{r}", f"T.{r}"); net.gate(f"NQ{r}", f"T.{r}", (25, 150))
         for l in ins:
-            net.gate(f"X{l}.{r}", f"NSEL{r}"); todo.append((f"X{l}.{r}", f"{l}.{r}", 0))
+            net.under(f"I{l}.{r}", f"{l}.{r}"); net.under(f"J{l}.{r}", f"I{l}.{r}", (-150, -6))
+    for r in regs:
+        new_gun(f"NSEL{r}", "NSEL")
+        for l in ins:
+            net.gate(f"X{l}.{r}", f"NSEL{r}"); todo.append((f"X{l}.{r}", f"J{l}.{r}", 0))
     ops = {s for i in prog for s in ("+" if i[0] == "inc" else "-")}
     for l in ins:
         new_gun(f"NC{l}", "NC"); todo += [(f"NC{l}", f"X{l}.{r}", 0) for r in regs]
@@ -199,7 +223,7 @@ def compile_(o, prog, N, seed, span=1500):
 if __name__ == "__main__":
     o, name, N, seed, sec = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), float(sys.argv[5]); span = int(sys.argv[6]) if len(sys.argv) > 6 else 1500; t0 = time.time(); net, todo = compile_(o, MACHINES[name], N, seed, span)
     print("列", len(net.L), "つなぐ所", len(todo), round(time.time() - t0, 1), "秒", flush=True); bad = 0
-    todo.sort(key=lambda x: (len(x) < 4, -net.L[x[0]][1]))
+    todo.sort(key=lambda x: (x[1][0] != "J", "." not in x[0], len(x) < 4, -net.L[x[0]][1]))      # 混んでいる所から
     for k, (a, b, adv, *_) in enumerate(todo):
         t = time.time(); n, trial, msg = net.connect(a, b, adv, t0 + sec); bad += n is None
         if n is None or trial or k % 20 == 0:
