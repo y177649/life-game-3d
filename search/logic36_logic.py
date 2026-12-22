@@ -114,11 +114,21 @@ def reference(prog, start, steps):
 RELAY = lambda n: n[0] in "rgIJ"                                             # 中継と引き込み口の列
 
 
+def spot(D, n, o):
+    """列 n の上の、列 o とまじわる場所（列 n の決めた点から、進む向きに 15 マス = 1 目盛りで測る）。配置に書いた ka・kb ではなく、列の位置から計算する"""
+    d, _, q = D["L"][n]; i = next(j for j in range(3) if d[j]); return (int(D["L"][o][2][i]) - int(q[i])) * int(d[i]) / 15
+
+
 def wiring(D):
-    """配線の書き方の検査（論理式に戻す前に行う）：配置の項目が決まったものだけか。時刻・位置・枠が整数か。
+    """配線の書き方の検査（論理式に戻す前に行う）：配置の項目が決まったものだけか。時刻・位置・衝突の場所・枠のずれが整数か（大きさの上限はない）。
     中継は、ちょうど 1 本に消され、どこかの列を消し、たどると中継でない列に着くか（輪がないか）。カウンターの中の列 K・L は、衝突の表に出ないか"""
-    bad = [("余分な項目", k) for k in set(D) - {"L", "kill", "N", "prog", "base", "pat", "regs", "ev"}]; whole = lambda v: all(float(x) == int(x) and abs(x) < 10 ** 7 for x in np.ravel(np.asarray(v, dtype=object)))
-    bad += [("整数でない値", n) for n, (d, t, q) in D["L"].items() if not (whole(t) and whole(q) and whole(d) and sorted(abs(int(x)) for x in d) == [0, 0, 1])] + [("整数でない値", k[0], k[2]) for k in D["kill"] if not whole(k[4])] + [("整数でない値", r) for r, (Q, t) in D["base"].items() if not (whole(Q) and whole(t))]
+    bad = [("余分な項目", k) for k in set(D) - {"L", "kill", "N", "prog", "base", "pat", "regs", "ev"}]; whole = lambda v: all(isinstance(x, (int, np.integer)) and not isinstance(x, bool) for x in np.ravel(np.asarray(v, dtype=object)))
+    bad += [] if whole(D["N"]) and D["N"] > 0 else [("整数でない値", "N")]
+    bad += [("整数でない値", n) for n, (d, t, q) in D["L"].items() if not (whole(t) and whole(q) and whole(d) and sorted(abs(int(x)) for x in d) == [0, 0, 1])] + [("整数でない値", k[0], k[2]) for k in D["kill"] if len(k) != 5 or not whole(k[1::2] + k[4:])] + [("整数でない値", r) for r, (Q, t) in D["base"].items() if not (whole(Q) and whole(t))]
+    if bad:
+        return bad
+    if max(abs(int(x)) for v in [k[1::2] + k[4:] for k in D["kill"]] + [l[1:] for l in D["L"].values()] + list(D["base"].values()) for y in v for x in np.ravel(y)) > 10 ** 15:
+        raise OverflowError("この実装（64 ビットの整数）では判定できない大きさ。不合格という意味ではない")
     bad += [("列のない衝突", k[0], k[2]) for k in D["kill"] if k[0] not in D["L"] or k[2] not in D["L"]] + [("枠のずれがコマの倍数でない", k[0], k[2]) for k in D["kill"] if k[4] % D["N"]]
     bad += [("カウンターの中の列の衝突", k[0], k[2]) for k in D["kill"] if any(n[0] in "LK" and "." in n for n in (k[0], k[2]))]; by, src = {}, {k[0] for k in D["kill"]}
     for k in D["kill"]:
@@ -178,10 +188,10 @@ def netlist(D):
         return wiring(D)
     E, W = equations(D), design(D); part = lambda n: "." in n and (n[0] in "LK" or n.split(".")[0] in INS + ("T",)); names = set(W) | {a for v in W.values() for a, _, _ in v}      # 部品の列（part）の過不足は logic36_layout_proof.py が見る
     bad = [("設計にない列", n) for n in D["L"] if not RELAY(n) and not part(n) and n not in names] + [("ない列", n) for n in names if n not in D["L"]] + [(n, E.get(n), W.get(n)) for n in set(E) | set(W) if E.get(n) != W.get(n)]; kb, ka = {}, {}
-    for a, x, b, y, m in D["kill"]:
-        ka.setdefault(a, []).append(x); kb.setdefault(b, []).append(y)
+    for a, _, b, _, m in D["kill"]:
+        ka.setdefault(a, []).append(spot(D, a, b)); kb.setdefault(b, []).append(spot(D, b, a))
     bad += [("順番", n) for n in ka if n in kb and max(kb[n]) >= min(ka[n])]
-    bad += [("判定の前後", n) for n in ka if n[:2] == "T." and min(ka[n]) < 20] + [("入り口", n) for n in kb if n.split(".")[0] in INS + ("T",) and max(kb[n]) > -20]; return bad
+    bad += [("判定の前後", n) for n in ka if n[:2] == "T." and min(ka[n]) < 17] + [("入り口", n) for n in kb if n.split(".")[0] in INS + ("T",) and max(kb[n]) > -17]; return bad
 
 
 def halt_wait(D):
@@ -192,7 +202,7 @@ def halt_wait(D):
     for j, i in enumerate(D["prog"]):
         for n, to, f in [(f"S{j}", i[2], 0)] if i[0] == "inc" else [(f"Z{j}", i[2], None), (f"V{j}", i[3], 1)]:
             if to == "H":
-                t = D["L"][n][1] + P * max(kb for a, ka, b, kb, m in D["kill"] if b == n); r = max([r] + [b[1] + GP * 209.5 + F * (f if q == i[1] and f is not None else -1) - t for q, b in D["base"].items()])
+                t = D["L"][n][1] + P * max(spot(D, n, a) for a, ka, b, kb, m in D["kill"] if b == n); r = max([r] + [b[1] + GP * 209.5 + F * (f if q == i[1] and f is not None else -1) - t for q, b in D["base"].items()])
     return int(np.ceil(r))
 
 

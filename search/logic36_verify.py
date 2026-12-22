@@ -75,7 +75,13 @@ def broken(o=DIR):
 
     def loop(E):                                                            # 2 本の中継が、互いを消す
         a, ka, b, kb, m = next(k for k in E["kill"] if k[2] == relay); E["kill"] = [k for k in E["kill"] if k[2] != relay] + [(relay, ka, relay, kb, m)]
-    for nm, f in (("部品のような名前の列", alias), ("決まっていない項目", option), ("どこにもつながらない中継", dangling), ("中継の輪", loop), ("カウンターが一覧にない", lost), ("カウンターの一覧が空で、型もちがう", empty), ("1 コマが 300 枠", small), ("カウンターの中に、部品にない列", extra), ("消す枠を 1 つ変える", slot), ("型を 3 枠ずらす", pattern), ("衝突の場所の書きまちがい", place), ("カウンターどうしが近い", twin), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
+
+    def nan(E):                                                             # 衝突の場所が数でない（NaN）。どの大小の比べ方でも「偽」になる
+        E["kill"][5] = (E["kill"][5][0], float("nan"), *E["kill"][5][2:])
+
+    def blank(E):                                                           # 番号が空の、部品のような名前の列
+        d, t, q = E["L"]["T.0"]; E["L"]["K9."] = (d, t, np.array(q) + [10**4, 0, 0])
+    for nm, f in (("衝突の場所が NaN", nan), ("番号が空の、部品のような名前の列", blank), ("部品のような名前の列", alias), ("決まっていない項目", option), ("どこにもつながらない中継", dangling), ("中継の輪", loop), ("カウンターが一覧にない", lost), ("カウンターの一覧が空で、型もちがう", empty), ("1 コマが 300 枠", small), ("カウンターの中に、部品にない列", extra), ("消す枠を 1 つ変える", slot), ("型を 3 枠ずらす", pattern), ("衝突の場所の書きまちがい", place), ("カウンターどうしが近い", twin), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
         E = copy.deepcopy(D); f(E); r[nm] = {x[0] for x in check(o, E)[0]}
     return r
 

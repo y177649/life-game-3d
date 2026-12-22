@@ -24,11 +24,12 @@ from logic36_circuit import GP, OR, V
 from logic36_compile import module
 from logic36_logic import read_layout, wiring
 
-INF = 10**8; WA, WB = PF.WA, PF.WB
+INF = 10**17; I64 = lambda v: np.asarray(v, dtype=np.int64)               # INF は、wiring が判定できると認める大きさ（10^15）より十分に大きい
+WA, WB = PF.WA, PF.WB
 
 
 def prism(l):
-    i = R.ax(l[0]); lo, hi = np.asarray(l[2]) + WA, np.asarray(l[2]) + WB; lo[i], hi[i] = -INF, INF; return lo, hi
+    i = R.ax(l[0]); lo, hi = I64(l[2]) + I64(WA), I64(l[2]) + I64(WB); lo[i], hi[i] = -INF, INF; return lo, hi
 
 
 def near(lo, hi, LO, HI):
@@ -39,7 +40,7 @@ def near(lo, hi, LO, HI):
 def splash(o):
     """カウンターの乱れの箱（部品の座標）。module_proof が記録した場所を、3 マス以内でつながる塊に分けて箱にする。静物は上へ限りなく動くので、上は無限とみなす"""
     from scipy import ndimage
-    c = np.unique(np.concatenate([np.load(os.path.join(o, f"module_splash_{x}.npy")) for x in ("+0", "-1", "T0", "T1")]), axis=0); B = []
+    c = np.unique(np.concatenate([np.load(os.path.join(o, f"module_splash_{x}.npy")) for x in ("+0", "-1", "T0", "T1")]), axis=0).astype(np.int64); B = []
     m = c.min(0); g = np.zeros(np.ptp(c, axis=0) + 1, bool); g[tuple((c - m).T)] = True; lab, n = ndimage.label(ndimage.binary_dilation(g, np.ones((3, 3, 3)), iterations=1), np.ones((3, 3, 3)))
     ii = lab[tuple((c - m).T)]
     for i in range(1, n + 1):
@@ -60,11 +61,11 @@ def check(o, D, guns=None, log=print):
         bad.append(("コマの枠数", D["N"]))
     if not {i[1] for i in D["prog"]} <= set(D["regs"]) or set(D["regs"]) != set(D["base"]):
         bad.append(("カウンターの一覧", sorted(D["regs"]), sorted(D["base"])))
-    _, inp, own, pat = module(o); part = {**inp, **own}; bad += [("カウンターにない列", n) for n in nm if reg(n) and n not in {f"{p}.{r}" for p in part for r in D["base"]}]
+    _, inp, own, pat = module(o); part = {**inp, **own}; bad += [("カウンターにない列", n) for n in nm if reg(n) is not None and n not in {f"{p}.{r}" for p in part for r in D["base"]}]
     LO, HI = (np.array(v) for v in zip(*(prism(L[n]) for n in nm))); ix = {n: i for i, n in enumerate(nm)}; pair = {(a, b) for a, _, b, _, _ in kill} | {(b, a) for a, _, b, _, _ in kill}
     for i, n in enumerate(nm):                                              # 2. 列どうし
         for j in near(LO[i], HI[i], LO, HI):
-            if j > i and (n, nm[j]) not in pair and not (reg(n) and reg(n) == reg(nm[j])):
+            if j > i and (n, nm[j]) not in pair and not (reg(n) is not None and reg(n) == reg(nm[j])):
                 bad.append(("列と列", n, nm[j]))
     E = []
     for a, ka, b, kb, m in kill:                                            # 1. 衝突の種類と箱
@@ -74,10 +75,10 @@ def check(o, D, guns=None, log=print):
         m_ = OR[r[1]]; (_, t0, q0), (_, t1, q1) = K.lines_of(kinds["kinds"][r[0]], r[1]); u, v = K.raw(da, A[1], A[2], db, B[1], B[2]), K.raw(da, t0, q0, db, t1, q1)
         if u[0] + GP * m != v[0]:                                           # a の枠 s が消すのは、b の枠 s + m か
             bad.append(("枠のずれ", a, b, m, u[0], v[0]))
-        off = np.asarray(A[2]) + 15 * (u[5] - v[5]) * V(*da) - q0           # 基準点は、2 本の列の位置から決める（ka は配線のときの表し方で、同じ衝突の別の表し方だと 1 ずれる）
+        off = I64(A[2]) + 15 * (u[5] - v[5]) * V(*da) - q0           # 基準点は、2 本の列の位置から決める（ka は配線のときの表し方で、同じ衝突の別の表し方だと 1 ずれる）
         if res[2] is None:
             continue
-        x = np.array(res[2]) @ m_.T; lo, hi = x.min(0), x.max(0); s = R.ax(da); vb = np.asarray(B[2]) + 15 * kb * V(*db); half = max(int(np.abs(np.array(res[2])).max()), 1)
+        x = I64(res[2]) @ m_.T; lo, hi = x.min(0), x.max(0); s = R.ax(da)
         lo, hi = lo + off, hi + off; i1, i2 = R.ax(da), R.ax(db); cl, ch = np.full(3, -INF), np.full(3, INF); cl[i1], ch[i1], cl[i2], ch[i2] = B[2][i1] - 2, B[2][i1] + 7, A[2][i2] - 2, A[2][i2] + 7
         if np.maximum(lo - ch, cl - hi).max() > 3:                          # 箱（通り道からはみ出したセル）は、2 本の通り道が交わる所の 3 マス以内にないとおかしい
             bad.append(("箱の場所", a, b))
@@ -85,13 +86,13 @@ def check(o, D, guns=None, log=print):
     if True:                                                                # カウンターの列が、検査した部品（今の module）と同じか。上の乱れが、信号線と判定の列から離れているか
         bad += [("型", k, w) for k in D["pat"] for w in set(pat[k]) | set(D["pat"][k]) if sorted(pat[k].get(w, [])) != sorted(D["pat"][k].get(w, []))]
         for r, (Q, t) in D["base"].items():
-            bad += [("部品の列", n, r) for n, (d, a, q) in part.items() if f"{n}.{r}" not in L or tuple(L[f"{n}.{r}"][0]) != tuple(d) or L[f"{n}.{r}"][1] != a + t or (np.asarray(L[f"{n}.{r}"][2]) != np.asarray(q) + np.array(Q)).any()]
+            bad += [("部品の列", n, r) for n, (d, a, q) in part.items() if f"{n}.{r}" not in L or tuple(L[f"{n}.{r}"][0]) != tuple(d) or L[f"{n}.{r}"][1] != a + t or (np.asarray(L[f"{n}.{r}"][2]) != I64(q) + I64(Q)).any()]
         for lo, hi in splash(o):
             if hi[2] == INF:
                 bad += [("上の乱れと信号線", n) for n in ("W0", "W1", "W2") if len(near(lo, hi, *(v[None] for v in prism(part[n]))))]
     for r, (Q, t) in D["base"].items():                                     # カウンターの乱れの箱
         for lo, hi in splash(o):
-            E.append((f".{r}", f".{r}", lo + np.array(Q), hi + np.array(Q)))
+            E.append((f".{r}", f".{r}", lo + I64(Q), hi + I64(Q)))
     own = lambda n, e: n in e[:2] or (e[0][0] == "." and reg(n) == e[0][1:])
     for e in E:                                                             # 4. 衝突の箱と列
         bad += [("箱と列", e[:2], nm[j]) for j in near(e[2], e[3], LO, HI) if not own(nm[j], e)]
@@ -99,7 +100,7 @@ def check(o, D, guns=None, log=print):
         for f in E[i + 1:]:
             if np.maximum(f[2] - e[3], e[2] - f[3]).max() < 3 and not (e[0][0] == "." and e[0] == f[0]):      # 同じカウンターの中の箱どうしは、部品の計算で一緒に確かめてある
                 bad.append(("箱と箱", e[:2], f[:2]))
-    at = lambda l, x: (x[R.ax(l[0])] - l[2][R.ax(l[0])]) * int(np.sum(l[0])) / 15; ph, pk = {}, {}      # 1d. 列 l の上の、点 x の場所（15 マス単位）
+    at = lambda l, x: (int(x[R.ax(l[0])]) - int(l[2][R.ax(l[0])])) * int(np.sum(l[0])) / 15; ph, pk = {}, {}      # 1d. 列 l の上の、点 x の場所（15 マス単位）
     for a, ka, b, kb, m in kill:
         xa, xb = at(L[a], L[b][2]), at(L[b], L[a][2]); pk.setdefault(a, []).append(xa); ph.setdefault(b, []).append(xb)
         if max(abs(xa - ka), abs(xb - kb)) > 3:
@@ -111,7 +112,7 @@ def check(o, D, guns=None, log=print):
             continue
         d, t, q = L[n]; i = R.ax(d); k0 = min([k for a, ka, b, kb, m in kill for k in ([ka] if a == n else []) + ([kb] if b == n else [])] or [-20]); lim = k0 - 4
         for g in range(lim, lim - 400, -1):
-            c = np.asarray(q) + 15 * g * V(*d); e = c - 60 * V(*d); c = c + 22 * V(*d); lo, hi = np.minimum(c, e) - 12, np.maximum(c, e) + 12
+            c = I64(q) + 15 * g * V(*d); e = c - 60 * V(*d); c = c + 22 * V(*d); lo, hi = np.minimum(c, e) - 12, np.maximum(c, e) + 12
             if any(nm[j] != n for j in near(lo, hi, LO, HI)) or any(np.maximum(lo - x[3], x[2] - hi).max() < 3 for x in E) or any(np.maximum(lo - x[1], x[0] - hi).max() < 3 for x in G.values()):
                 continue
             G[n] = (lo, hi, g); break
