@@ -10,52 +10,69 @@ from scipy.spatial import cKDTree
 from logic36_module import run
 
 N = 4                                                                       # 1 回に進める世代
-CELL = 72                                                                   # 近い組を探す升目の大きさ。塊の大きさ + 2n がこれより大きい塊は、ほかの全部と直接比べる
+CELL = 28                                                                   # 近い組を探す升目の大きさ。塊の大きさ + 2n がこれより大きい塊は「大きい塊」として別に扱う
 
 
 @nb.njit(cache=True)
-def pairs(pos, size, w):
-    """箱のすき間（間にある空きのマスの数）が w 以下の組"""
+def pairs(pos, size, w, C=CELL):
+    """箱のすき間（間にある空きのマスの数）が w 以下の組。組の中と一覧の順番は決めていない。
+    小さい塊の箱は 1 辺 C - w 以下。小さい塊どうしが近ければ、角の座標の差は C 以下なので、角の升目は同じか隣。
+    大きい塊 i と小さい塊 j が近ければ、j の角は、どの軸でも pos[i] - C 以上、pos[i] + size[i] + w 以下にある。"""
     m = len(pos); H = 1
     while H < 2 * m + 16:
         H *= 2
-    head = np.full(H, -1, np.int64); nxt = np.full(m, -1, np.int64); out = np.empty((4 * m + 16, 2), np.int64); k = 0; C = CELL; big = np.empty(m, np.bool_); g3 = np.empty((m, 3), np.int64)
-    for i in range(m):
-        big[i] = max(size[i, 0], size[i, 1], size[i, 2]) + w > C
-        for d in range(3):
-            g3[i, d] = pos[i, d] // C
+    head = np.full(H, -1, np.int64); nxt = np.full(m, -1, np.int64); out = np.empty((4 * m + 16, 2), np.int64); k = 0; g3 = np.empty((m, 3), np.int64); big = np.empty(m, np.int64); nb_ = 0; small = np.empty(m, np.bool_)
     h = lambda x, y, z: ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & (H - 1)
     for i in range(m):
-        if big[i]:                                                          # 大きい塊：小さい塊の全部と、番号が前の大きい塊
+        small[i] = max(size[i, 0], size[i, 1], size[i, 2]) + w <= C
+        for d in range(3):
+            g3[i, d] = pos[i, d] // C
+        if small[i]:
+            q = h(g3[i, 0], g3[i, 1], g3[i, 2]); nxt[i] = head[q]; head[q] = i
+        else:
+            big[nb_] = i; nb_ += 1
+
+    def near(i, j):
+        for d in range(3):
+            if pos[i, d] - pos[j, d] - size[j, d] > w or pos[j, d] - pos[i, d] - size[i, d] > w:
+                return False
+        return True
+    for i in range(m):                                                      # 小さい塊どうし：同じ升目と、27 升のうち片側の 13 升
+        if not small[i]:
+            continue
+        a, b, c = g3[i]
+        for e in range(13, 27):
+            x, y, z = a + e // 9 - 1, b + e // 3 % 3 - 1, c + e % 3 - 1; j = head[h(x, y, z)]
+            while j >= 0:
+                if g3[j, 0] == x and g3[j, 1] == y and g3[j, 2] == z and (e > 13 or j < i) and near(i, j):
+                    if k == len(out):
+                        out = np.concatenate((out, np.empty_like(out)))
+                    out[k, 0] = i; out[k, 1] = j; k += 1
+                j = nxt[j]
+    for u in range(nb_):
+        i = big[u]; lo = [(pos[i, d] - C) // C for d in range(3)]; hi = [(pos[i, d] + size[i, d] + w) // C for d in range(3)]
+        for v in range(u):                                                  # 大きい塊どうし：全部比べる
+            if near(i, big[v]):
+                if k == len(out):
+                    out = np.concatenate((out, np.empty_like(out)))
+                out[k, 0] = i; out[k, 1] = big[v]; k += 1
+        if (hi[0] - lo[0] + 1) * (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1) > m:      # 升目が塊より多いほど大きい：小さい塊の全部と比べる
             for j in range(m):
-                if big[j] and j >= i:
-                    continue
-                ok = True
-                for d in range(3):
-                    if pos[i, d] - pos[j, d] - size[j, d] > w or pos[j, d] - pos[i, d] - size[i, d] > w:
-                        ok = False; break
-                if ok:
+                if small[j] and near(i, j):
                     if k == len(out):
                         out = np.concatenate((out, np.empty_like(out)))
                     out[k, 0] = i; out[k, 1] = j; k += 1
             continue
-        a, b, c = g3[i]                                                     # 小さい塊どうし：角の升目が隣（27 升）にあるものだけが、近い組になりうる
-        for x in range(a - 1, a + 2):
-            for y in range(b - 1, b + 2):
-                for z in range(c - 1, c + 2):
+        for x in range(lo[0], hi[0] + 1):
+            for y in range(lo[1], hi[1] + 1):
+                for z in range(lo[2], hi[2] + 1):
                     j = head[h(x, y, z)]
                     while j >= 0:
-                        if g3[j, 0] == x and g3[j, 1] == y and g3[j, 2] == z:
-                            ok = True
-                            for d in range(3):
-                                if pos[i, d] - pos[j, d] - size[j, d] > w or pos[j, d] - pos[i, d] - size[i, d] > w:
-                                    ok = False; break
-                            if ok:
-                                if k == len(out):
-                                    out = np.concatenate((out, np.empty_like(out)))
-                                out[k, 0] = i; out[k, 1] = j; k += 1
+                        if g3[j, 0] == x and g3[j, 1] == y and g3[j, 2] == z and near(i, j):
+                            if k == len(out):
+                                out = np.concatenate((out, np.empty_like(out)))
+                            out[k, 0] = i; out[k, 1] = j; k += 1
                         j = nxt[j]
-        q = h(a, b, c); nxt[i] = head[q]; head[q] = i
     return out[:k]
 
 
@@ -116,6 +133,8 @@ class Board:
 
     def step(self):
         """n 世代進める"""
+        if self.t % (64 * self.n) < self.n and len(self.id):                # 近くの塊を近くの番地に並べ直す（メモリの読み込みが速くなるだけで、結果は変わらない）
+            g = self.pos // CELL; o = np.lexsort((g[:, 2], g[:, 1], g[:, 0])); self.id, self.pos = self.id[o], self.pos[o]
         pr = self.near(); m = len(self.id); solo = np.ones(m, bool); add = []
         if len(pr):
             solo[pr.ravel()] = False; u = np.flatnonzero(~solo); ix = np.full(m, -1); ix[u] = np.arange(len(u)); k, lab = connected_components(coo_matrix((np.ones(len(pr)), (ix[pr[:, 0]], ix[pr[:, 1]])), shape=(len(u),) * 2), directed=False)
