@@ -484,7 +484,7 @@ def title(c, a, u, t):
 
 
 def end(c, a, u, t):
-    c.t(560, 180, "ありがとうなのだ！", 84, GREEN, f=F2); c.t(560, 370, "声　VOICEVOX:ずんだもん　VOICEVOX:四国めたん\n曲　フィンランド民謡「イエヴァン・ポルカ」（編曲はこの動画のもの）\n3次元の場面　本物の計算の記録　ルール 3,6/5（B5/S36）", 27, GRAY)
+    c.t(560, 180, "ありがとうなのだ！", 84, GREEN, f=F2); c.t(560, 370, "声　VOICEVOX:ずんだもん　VOICEVOX:四国めたん　　立ち絵　坂本アヒル\n曲　フィンランド民謡「イエヴァン・ポルカ」（編曲はこの動画のもの）\n3次元の場面　本物の計算の記録　ルール 3,6/5（B5/S36）", 27, GRAY)
 
 
 SPACE = {"gun", "gun_far", "ship20", "not", "still", "lift", "minus", "plus", "test0", "test1", "whole", "whole_c", "zoom"}
@@ -500,29 +500,27 @@ def song(c, a, u, t):
 PIC["song"] = song
 
 
-# ---- 登場人物（公式の絵：東北ずん子・ずんだもんプロジェクト zunko.jp。git には入れない）
-SOZAI = "C:/Users/17764/tools/zunko_sozai/"; CH = 330                       # CH：立ち絵の高さ
-POSE = {"ず": {"ふつう": "zunmon001", "どや": "zunmon_3002", "わーい": "zunmon_3001", "びっくり": "zunmon_3003", "はてな": "zunmon_3015"}, "め": {"ふつう": "metan_006"}}
+# ---- 登場人物（坂本アヒルさんの立ち絵素材。explain_art.py が書き出した絵を使う。git には入れない）
+ART = "C:/Users/17764/tools/ahiru_sozai/png/"; CH = 345                     # CH：画面に出す高さ
+POSES = {"ず": ("ふつう", "わーい", "びっくり", "はてな"), "め": ("ふつう", "どや", "びっくり", "わーい")}
 
 
-def art(who, pose, K={}):
-    if (who, pose) not in K:
-        im = Image.open(SOZAI + POSE[who][pose] + ".png").convert("RGBA"); im = im.crop(im.getchannel("A").point(lambda v: 255 * (v > 20)).getbbox())
-        if who == "め":
-            im = im.crop((0, 0, im.width, int(im.height * .60)))            # 背が高いので、腰から上
-        K[who, pose] = im.resize((round(im.width * CH * 2 / im.height), CH * 2), Image.LANCZOS)
-    return K[who, pose]
-
-
-def chara(who, pose, beat, talk, loud, K={}):
-    """beat：拍（体のゆれ）、talk：話しているか、loud：声の大きさ。話すときは体がのび縮みする"""
-    pose = pose if pose in POSE[who] else "ふつう"; ph = math.sin(math.pi * beat); q = (who, pose, round(ph * 5), talk, min(3, int(loud * 22)) if talk else 0)
+def art(who, pose, mouth, blink, K={}):
+    q = who, pose, mouth, blink
     if q not in K:
-        a = art(who, pose); ph = q[2] / 5; k = q[4] / 3; im = Image.new("RGBA", (900, 900)); w, h = a.width, a.height; h2 = int(h * (1 + .035 * k)); w2 = int(w * (1 - .015 * k)); b = a.resize((w2, h2), Image.BILINEAR); x, y = 450 - w2 // 2, 890 - h2
-        im.alpha_composite(b, (x, y))
-        im = im.rotate((2.2 if talk else .8) * ph, Image.BICUBIC, center=(450, 890)); im = im.resize((450, 450), Image.LANCZOS)
+        im = Image.open(f"{ART}{who}_{pose}_{mouth}{int(blink)}.png"); w, h = im.size; im = im.crop((0, int(h * .02), w, int(h * (.63 if who == "ず" else .60))))      # 腰から上
+        K[q] = im.transpose(Image.FLIP_LEFT_RIGHT) if who == "め" else im                                                                    # めたんは、ずんだもんの方を向かせる
+        K[q] = K[q].resize((round(im.width * CH * 2 / im.height), CH * 2), Image.LANCZOS)
+    return K[q]
+
+
+def chara(who, pose, beat, talk, loud, blink, sing=False, K={}):
+    """beat：拍（体のゆれ）、loud：声の大きさ（口の開き）"""
+    pose = pose if pose in POSES[who] else "ふつう"; m = 0 if not talk or loud < .03 else 1 if loud < .09 else 2; ph = math.sin(math.pi * beat); q = (who, pose, m, bool(blink), round(ph * 5), talk, sing)
+    if q not in K:
+        a = art(who, pose, m, blink); ph = q[4] / 5; im = Image.new("RGBA", (1000, 1000)); h = int(a.height * (1 + (.018 if talk else .006) * abs(ph))); b = a.resize((a.width, h), Image.BILINEAR); im.alpha_composite(b, (500 - a.width // 2, 1000 - h)); im = im.rotate((4 if sing else 1.2 if talk else .6) * ph, Image.BICUBIC, center=(500, 1000)); im = im.resize((500, 500), Image.LANCZOS)
         if not talk:
-            im = Image.blend(im, Image.merge("RGBA", [c.point(lambda v: int(v * .8)) for c in im.split()[:3]] + [im.getchannel("A")]), .35)      # 聞いている人は、少し暗く
+            im = Image.merge("RGBA", [c.point(lambda v: int(v * .9)) for c in im.split()[:3]] + [im.getchannel("A")])                      # 聞いている人は、少し暗く
         K[q] = im
     return K[q]
 
@@ -572,10 +570,10 @@ def frame(T, t, loud):
     if n is not None:
         name, col = WHO[who]; g.rounded_rectangle([222, 520, 1058, 706], 22, fill=(255, 255, 255), outline=col, width=5); k = font(24); w = g.textlength(name, font=k); p = 252 if who == "め" else 1028 - w - 36; g.rounded_rectangle([p, 501, p + w + 36, 539], 14, fill=col); g.text((p + 18 + w / 2, 520), name, font=k, fill=(255, 255, 255), anchor="mm")
         w = [q for q, k in chunks(x) if k <= u + 1e-9][-1]; w = wrap(w, 25); g.multiline_text((640, 624), w, font=font(31 if w.count("\n") < 3 else 27), fill=INK, anchor="mm", align="center", spacing=10)
-    for q, cx in (("め", 112), ("ず", 1166)):
-        talk = who in (q, "歌"); last = next((T[i][7] for i in range(j, -1, -1) if T[i][6] in (q, "歌")), "ふつう"); p = chara(q, last, t / BEAT + (.5 if q == "め" else 0), talk, loud); im.paste(p, (cx - 225, H - 443), p)
-        if talk and "？" in x and s < 1.6:
-            g.text((cx + 78, 408), "？", font=font(56), fill=WHO[q][1], anchor="mm", stroke_width=4, stroke_fill=(255, 255, 255))
+    for q, cx in (("め", 118), ("ず", 1158)):
+        talk = who in (q, "歌"); last = next((T[i][7] for i in range(j, -1, -1) if T[i][6] in (q, "歌")), "ふつう"); p = chara(q, last, t / BEAT + (.5 if q == "め" else 0), talk, loud, (t + (1.7 if q == "め" else 0)) % 4.1 < .16, who == "歌"); im.paste(p, (cx - 250, H - 494), p)
+        if talk and "？" in x and s < 1.8:
+            g.text((cx + (96 if q == "め" else -104), 392), "？", font=font(60), fill=WHO[q][1], anchor="mm", stroke_width=5, stroke_fill=(255, 255, 255))
     return im
 
 
