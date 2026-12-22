@@ -32,11 +32,14 @@ NB27 = np.concatenate([NBK, [0]]).astype(np.int64)
 # ---------- 速い計算 ----------
 @nb.njit(cache=True)
 def _run(k, n, nbk, M):
-    """開番地の表で、端のない空間を n 世代（M+1 は 2 のべき）"""
+    """開番地の表で、端のない空間を n 世代（M+1 は 2 のべき。はじめの大きさの目安）。
+    表が 7/8 まで埋まったら、2 倍に広げてその世代をやり直す（埋まりきると、空きを探す輪が終わらなくなるため）"""
+    while len(k) >= M:
+        M = 2 * M + 1
     hk = np.zeros(M + 1, np.int64); hc = np.zeros(M + 1, np.int32); us = np.empty(M + 1, np.int32); cur = np.empty(M + 1, np.int64)
-    m = len(k); cur[:m] = k
-    for _ in range(n):
-        u = 0
+    m = len(k); cur[:m] = k; g = 0
+    while g < n:
+        u = 0; lim = M - (M >> 3); full = False
         for i in range(m):
             for j in range(27):
                 q = cur[i] + nbk[j]; h = (((q >> 3) * np.int64(-7046029254386353131) >> 40 << 3) | (q & 7)) & M
@@ -45,7 +48,15 @@ def _run(k, n, nbk, M):
                 if hk[h] == 0:
                     hk[h] = q; us[u] = h; u += 1
                 hc[h] += 1 if j < 26 else 64
-        m = 0
+            if u + 27 > lim:
+                full = True; break
+        if full:
+            if M >= (1 << 26) - 1:
+                raise MemoryError("cells do not fit in the largest table")
+            old = cur[:m].copy(); M = 2 * M + 1
+            hk = np.zeros(M + 1, np.int64); hc = np.zeros(M + 1, np.int32); us = np.empty(M + 1, np.int32); cur = np.empty(M + 1, np.int64)
+            cur[:m] = old; continue
+        m = 0; g += 1
         for i in range(u):
             h = us[i]; c = hc[h]
             if c == 5 or c == 67 or c == 70:
