@@ -59,6 +59,9 @@ def pairs(pos, size, w):
     return out[:k]
 
 
+BIG = 400_000                                                               # これより多いセルは、分けてから塊にする
+
+
 class Board:
     def __init__(self, n=N):
         self.n = n; self.ids = {}; self.shape = []; self.size = np.zeros((0, 3), np.int64); self.cnt = np.zeros(0, np.int64); self.next = []; self.group = {}; self.close = {}; self.id = np.zeros(0, np.int64); self.pos = np.zeros((0, 3), np.int64); self.t = 0; self.table()
@@ -67,6 +70,16 @@ class Board:
         """セル → [(塊の番号, 位置)]。2n マス以内でつながるものを 1 つの塊にする"""
         if not len(c):
             return []
+        if len(c) > BIG:                                                    # 一度に組を並べるとメモリが足りなくなる（650 万セルで 10 GB 以上）ので、荒い升目でつながらない所で分けてから計算する。塊の分け方は変わらない
+            v, w = np.unique(c // (2 * self.n), axis=0, return_inverse=True); w = w.ravel(); q = cKDTree(v).query_pairs(1, p=np.inf, output_type="ndarray"); lab = connected_components(coo_matrix((np.ones(len(q)), (q[:, 0], q[:, 1])), shape=(len(v),) * 2), directed=False)[1][w]; o = np.argsort(lab, kind="stable"); part, m, out = [], 0, []
+            for g in np.split(c[o], np.flatnonzero(np.diff(lab[o])) + 1):
+                part.append(g); m += len(g)
+                if m > BIG // 2:
+                    out += self.exact(np.concatenate(part)); part, m = [], 0
+            return out + (self.exact(np.concatenate(part)) if part else [])
+        return self.exact(c)
+
+    def exact(self, c):
         pr = cKDTree(c).query_pairs(2 * self.n, p=np.inf, output_type="ndarray"); k, lab = connected_components(coo_matrix((np.ones(len(pr)), (pr[:, 0], pr[:, 1])), shape=(len(c),) * 2), directed=False); o = np.argsort(lab, kind="stable"); out = []
         for g in np.split(c[o], np.flatnonzero(np.diff(lab[o])) + 1):
             p = g.min(0); s = g - p; s = s[np.lexsort(s.T[::-1])]; key = s.astype(np.int16).tobytes(); i = self.ids.get(key)

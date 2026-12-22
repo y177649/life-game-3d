@@ -1,0 +1,1 @@
+{"layout": "runs/logic_3-6-5_move_layout.json.gz", "start": [1, 1], "T0": -5761, "gens": 979200, "counts": [[400, [1, 1]], [408000, [0, 1]], [641600, [0, 2]]], "logic": [0, 2], "cells": 5957142, "start_cells": 6484547, "halt": {"line": "Z0", "gen": 922400, "slots": 15, "ships": 15, "ships_at_start": 0}, "compared": 137235, "mismatches": 0}
