@@ -18,12 +18,11 @@ import numpy as np
 import logic36_kinds as K
 import logic36_module2 as M2
 import logic36_r110 as R
-import logic36_r110_proof as PF
 from logic36 import GP, P
 from logic36_circuit import SH, V, Z
 from logic36_compile import OPW, module
 from logic36_layout_proof import BOXES, prism, splash
-from logic36_module_proof import ENTRY, EXIT
+from logic36_module_proof import ENTRY, EXIT, tails
 
 LIMIT = dict(枠=3, 衝突の間=45, 横=(-12, 17), 枠の範囲={"+": (27, 209), "-": (30, 144)}, 通る={"+": (140, 209.5), "-": (140, 143.5)}, 反応=((-3, -2, -31), (8, 17, 33)), 終わり=18, 高さの差=10, 静か=dict(op=11052, 始まり=1117, 判定の始まり=-213, 判定=1452))
 
@@ -42,22 +41,20 @@ def reaction(L, f, k):
 
 
 if __name__ == "__main__":
-    o = sys.argv[1]; R.init(o); d = json.load(open(K.OUT)); GB = json.load(open(BOXES)); WA, WB = PF.WA, PF.WB; allok = True
-    span, ext, side = 0, [], []
+    o = sys.argv[1]; R.init(o); d = json.load(open(K.OUT)); GB = json.load(open(BOXES)); allok = True
+    span, ext, side = 0, [], []; along = {dv: [(int(c.min()), int(c.max())) for t in range(P) for c in [SH[dv].at(t)[:, R.ax(dv)]]] for dv in SH}      # 宇宙船の、進む向きに沿ったセルの範囲（20 世代ぶん。あとは 20 世代ごとに 15 マス進む）
+    def reach(dv, t):
+        q, r = divmod(t, P); return [x + 15 * q * int(np.sum(dv)) for x in along[dv][r]]
     for i, r in enumerate(d["kinds"]):
         ok, q, box = d["result"][str(i)]
         if not ok or box is None:
             continue
         A, B = K.base(r); lo, hi = np.array(box); ia, ib = R.ax(A[0]), R.ax(B[0]); g0, g1 = np.array(GB[str(i)]); ext.append((g0[ia] - B[2][ia], g1[ia] - B[2][ia], g0[ib] - A[2][ib], g1[ib] - A[2][ib])); ic = 3 - ia - ib; side += [(g0[ic] - x[2][ic], g1[ic] - x[2][ic]) for x in (A, B)]
+        iv = []                                                             # 列ごとに、枠 0 の宇宙船のセルが箱に近い（座標の差が 3 以下の）時刻の、初めと終わり
+        for dv, ta, qa in (A, B):
+            a = R.ax(dv); T = [t for t in range(-600, 600) for x in [reach(dv, t - ta)] if x[0] + qa[a] <= hi[a] + 3 and x[1] + qa[a] >= lo[a] - 3]; assert T and T[0] > -600 and T[-1] < 599; iv.append((T[0], T[-1]))
         for t0 in range(GP):                                                # 静かな時の位相は種類で違うので、48 通りすべてで調べる
-            sl = []
-            for dv, ta, qa in (A, B):
-                a = R.ax(dv); sg = int(np.sum(dv)); w = [qa[a] + min(WA * 1, WA), qa[a] + WB]      # 枠 s の宇宙船は、時刻 t に、軸の上の w + 15 (t - ta - 48 s)/20 の近くにいる
-                for s in range(-12, 13):
-                    x0, x1 = 15 * (t0 - ta - GP * s) / P * sg, 15 * (t0 + GP - ta - GP * s) / P * sg
-                    if min(x0, x1) + w[0] - 1 <= hi[a] + 3 and max(x0, x1) + w[1] + 1 >= lo[a] - 3:
-                        sl.append(s)
-            span = max(span, max(sl) - min(sl) + 1 if sl else 0)
+            sl = [s for u, v in iv for s in range(-14, 15) if u + GP * s <= t0 + GP and v + GP * s >= t0]; span = max(span, max(sl) - min(sl) + 1)
     e = np.array(ext); ok = span <= LIMIT["枠"]; allok &= ok; print("1. 48 世代に箱へ近づく枠は、続く", span, "枠の中", "★" if ok else "超える")
     need = max(e[:, 3].max(), e[:, 1].max()) - min(e[:, 2].min(), e[:, 0].min()) + 3; print("2. 広げた箱の広がり：消す列に沿って", e[:, 0].min(), "〜", e[:, 1].max(), "、消される列に沿って", e[:, 2].min(), "〜", e[:, 3].max(), "→ 同じ列の衝突は", need, "マス離せばよい", "★" if need <= LIMIT["衝突の間"] else "超える"); allok &= bool(need <= LIMIT["衝突の間"])
     w = np.array(side); w = (int(w[:, 0].min()), int(w[:, 1].max())); ok = w[0] >= LIMIT["横"][0] and w[1] <= LIMIT["横"][1]; allok &= ok; print("   2 本に直角な向きには、それぞれの列の高さから", w, "★" if ok else "超える")
@@ -98,5 +95,9 @@ if __name__ == "__main__":
     for n, (d, t, qn) in A.items():
         if n[0] != "L":
             a, b = prism(A[n]); i = R.ax(d); sg = int(np.sum(d)); last[n] = max((int(x) - int(qn[i])) * sg for c, e in [prism(A[m]) for m in A if m != n] + splash(o) if np.maximum(c - b, a - e).max() < 3 for x in (max(a[i], c[i]) - 3, min(b[i], e[i]) + 3))
-    ok = all(v + 25 <= EXIT.get(n, EXIT["K"]) for n, v in last.items()) and all(far[n][0] - 25 >= v for n, v in ENTRY.items()); allok &= ok; print("9. 部品のほかのものに 3 マス未満に近づく、いちばん先の所（マス）", last, "★ 線はその 25 マス以上先、手前側の線は 25 マス以上手前" if ok else "超える")
+    ok = all(v + 25 <= EXIT.get(n, EXIT["K"]) for n, v in last.items()) and all(far[n][0] - 25 >= v for n, v in ENTRY.items())
+    rear = {}                                                               # K と L の銃の後ろの線も、部品のほかの列や乱れの箱より手前にあるか（すぐ隣に並ぶ L0 と L1 どうしは除く。後ろ向きの 2 列の間は logic36_module_proof.py が見る）
+    for n, v in tails(L, own).items():
+        d, t, qn = A[n]; a, b = prism(A[n]); i = R.ax(d); sg = int(np.sum(d)); rear[n] = (v, min((int(x) - int(qn[i])) * sg for c, e in [prism(A[m]) for m in A if m != n and {m, n} != {"L0", "L1"}] + splash(o) if np.maximum(c - b, a - e).max() < 3 for x in (max(a[i], c[i]) - 3, min(b[i], e[i]) + 3)))
+    ok &= all(x - 25 >= v for v, x in rear.values()); allok &= ok; print("9. 銃の後ろの（線、部品のほかのものに近づく、いちばん手前の所）", rear); print("9. 部品のほかのものに 3 マス未満に近づく、いちばん先の所（マス）", last, "★ 線はその 25 マス以上先、手前側の線は 25 マス以上手前" if ok else "超える")
     print("★ 合格" if allok else "不合格")
