@@ -81,7 +81,13 @@ def broken(o=DIR):
 
     def blank(E):                                                           # 番号が空の、部品のような名前の列
         d, t, q = E["L"]["T.0"]; E["L"]["K9."] = (d, t, np.array(q) + [10**4, 0, 0])
-    for nm, f in (("衝突の場所が NaN", nan), ("番号が空の、部品のような名前の列", blank), ("部品のような名前の列", alias), ("決まっていない項目", option), ("どこにもつながらない中継", dangling), ("中継の輪", loop), ("カウンターが一覧にない", lost), ("カウンターの一覧が空で、型もちがう", empty), ("1 コマが 300 枠", small), ("カウンターの中に、部品にない列", extra), ("消す枠を 1 つ変える", slot), ("型を 3 枠ずらす", pattern), ("衝突の場所の書きまちがい", place), ("カウンターどうしが近い", twin), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
+
+    def names(E):                                                           # カウンター 1 と "1"：命令表では別のものなのに、列の名前では同じになる
+        E["prog"][-1] = (E["prog"][-1][0], "1", *E["prog"][-1][2:]); E["regs"] = [*E["regs"], "1"]; E["base"]["1"] = E["base"][1]
+
+    def jump(E):                                                            # ない命令へ進む
+        E["prog"][0] = (*E["prog"][0][:-1], 99)
+    for nm, f in (("カウンターの番号が文字", names), ("ない命令へ進む", jump), ("衝突の場所が NaN", nan), ("番号が空の、部品のような名前の列", blank), ("部品のような名前の列", alias), ("決まっていない項目", option), ("どこにもつながらない中継", dangling), ("中継の輪", loop), ("カウンターが一覧にない", lost), ("カウンターの一覧が空で、型もちがう", empty), ("1 コマが 300 枠", small), ("カウンターの中に、部品にない列", extra), ("消す枠を 1 つ変える", slot), ("型を 3 枠ずらす", pattern), ("衝突の場所の書きまちがい", place), ("カウンターどうしが近い", twin), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
         E = copy.deepcopy(D); f(E); r[nm] = {x[0] for x in check(o, E)[0]}
     return r
 
@@ -107,6 +113,7 @@ def main(mode):
         note(f"壊した配置を見つける：{n}", b)
     prog("文書に書いた数", ["logic36_bounds.py", DIR], ["★ 合格"]); ok = f"{OUT}/kinds_ok.json"
     k = json.load(open("runs/logic_3-6-5_kinds.json"))["result"]; json.dump([int(i) for i, v in k.items() if v[0]], open(ok, "w")); note("衝突の種類（runs/ の結果）：不合格は 327 番だけ", [i for i, v in k.items() if not v[0]] == ["327"])
+    prog("広げた箱", ["logic36_kill_time.py", DIR, "boxes", f"{OUT}/kind_boxes.json"], ["広げた箱 730"]); note("広げた箱が、保存した値と同じ", json.load(open(f"{OUT}/kind_boxes.json")) == json.load(open("runs/logic_3-6-5_kind_boxes.json")))
     prog("配線の補題", ["logic36_reach.py", DIR, ok], ["★ 補題の検査に合格"]); prog("数が大きいとき", ["logic36_flight.py", DIR], ["★ 合格"])
     prog("別の書き方の計算", ["logic36_independent.py"], ["★ 合格 -1（機械で使う形）"])
     if mode == "long":

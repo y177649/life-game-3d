@@ -34,7 +34,7 @@ def table(kinds):
 def raw(a, ta, pa, b, tb, pb):
     """2 本の列の関係を、列の表し方（15 マス = 20 世代ずらしても同じ列）によらない形にする：(枠 0 どうしの時刻の差, 位置の差 3 つ, 消される列に沿ったずれ, 消す列に沿ったずれ)。
     時刻の差は 48 で割らない。割ると、何枠目を消すかがわからなくなる"""
-    A, B = V(*a), V(*b); d = np.asarray(pb) - np.asarray(pa); t = int(tb - ta); i = int(np.dot(d, B)) // 15; d = d - 15 * i * B; t -= P * i; j = int(np.dot(d, A)) // 15; d = d - 15 * j * A; t -= P * j; return (t, *(int(v) for v in d), i, j)
+    A, B = V(*a), V(*b); d = np.asarray(pb, dtype=np.int64) - np.asarray(pa, dtype=np.int64); t = int(tb) - int(ta); i = int(np.dot(d, B)) // 15; d = d - 15 * i * B; t -= P * i; j = int(np.dot(d, A)) // 15; d = d - 15 * j * A; t -= P * j; return (t, *(int(v) for v in d), i, j)
 
 
 def norm(*x):

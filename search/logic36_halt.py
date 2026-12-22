@@ -7,12 +7,13 @@ import numpy as np
 import logic36_r110 as R
 from logic36 import GP, P
 from logic36_cluster import Board
+from logic36_layout_proof import settle
 from logic36_logic import read_layout, simulate
 from logic36_whole import at
 
 
 if __name__ == "__main__":
-    o, p, n0, F = sys.argv[1], sys.argv[2], [int(x) for x in sys.argv[3].split(",")], int(sys.argv[4]); R.init(o); D = read_layout(p); l = D["L"]["Z0"]; k = max(a[3] for a in D["kill"] if a[2] == "Z0"); N = D["N"]
+    o, p, n0, F = sys.argv[1], sys.argv[2], [int(x) for x in sys.argv[3].split(",")], int(sys.argv[4]); R.init(o); D = settle(read_layout(p)); l = D["L"]["Z0"]; k = max(a[3] for a in D["kill"] if a[2] == "Z0"); N = D["N"]
     T0 = int(min(D["L"][c][1] + P * kb + GP * m for a, ka, c, kb, m in D["kill"] if a == "START")) - 800      # はじめの形の時刻（logic36_whole.py と同じ）
     for f in sys.argv[5:]:
         b = Board()

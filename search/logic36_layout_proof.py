@@ -28,6 +28,9 @@ INF = 10**17; I64 = lambda v: np.asarray(v, dtype=np.int64)               # INF 
 WA, WB = PF.WA, PF.WB
 
 
+BOXES = "runs/logic_3-6-5_kind_boxes.json"                                # 衝突の種類ごとの、広げた箱（logic36_kill_time.py の grown）
+
+
 def prism(l):
     i = R.ax(l[0]); lo, hi = I64(l[2]) + I64(WA), I64(l[2]) + I64(WB); lo[i], hi[i] = -INF, INF; return lo, hi
 
@@ -51,8 +54,17 @@ def splash(o):
     return B
 
 
+def settle(D):
+    """衝突の場所 ka・kb を、列の位置と衝突の種類から計算した値に置きかえた配置。check は、書いてある値が 3 目盛りまでずれていても通すので、はじめの形を作るときなど、場所を使うプログラムは、先にこれを通す"""
+    kinds = json.load(open(K.OUT))["kinds"]; T = K.table(kinds); out = []
+    for a, ka, b, kb, m in D["kill"]:
+        A, B = D["L"][a], D["L"][b]; da, db = tuple(int(v) for v in A[0]), tuple(int(v) for v in B[0]); r = T[(da, db)][K.norm(da, A[1], A[2], db, B[1], B[2])]
+        (_, t0, q0), (_, t1, q1) = K.lines_of(kinds[r[0]], r[1]); u, v = K.raw(da, A[1], A[2], db, B[1], B[2]), K.raw(da, t0, q0, db, t1, q1); out.append((a, u[5] - v[5], b, v[4] - u[4], m))
+    return {**D, "kill": out}
+
+
 def check(o, D, guns=None, log=print):
-    kinds = json.load(open(K.OUT)); T = K.table(kinds["kinds"]); L, kill = D["L"], D["kill"]; nm = list(L); PART = {"T", "A0", "A1", "W0", "W1", "W2"}; bad = wiring(D)
+    kinds = json.load(open(K.OUT)); GB = json.load(open(BOXES)); T = K.table(kinds["kinds"]); L, kill = D["L"], D["kill"]; nm = list(L); PART = {"T", "A0", "A1", "W0", "W1", "W2"}; bad = wiring(D)
     if bad:
         return bad, {}, {}
     reg = lambda n: n.split(".")[1] if "." in n and (n.split(".")[0] in PART or n[0] in "LK") else None      # カウンターの部品の列なら、その番号
@@ -78,9 +90,9 @@ def check(o, D, guns=None, log=print):
         off = I64(A[2]) + 15 * (u[5] - v[5]) * V(*da) - q0           # 基準点は、2 本の列の位置から決める（ka は配線のときの表し方で、同じ衝突の別の表し方だと 1 ずれる）
         if res[2] is None:
             continue
-        x = I64(res[2]) @ m_.T; lo, hi = x.min(0), x.max(0); s = R.ax(da)
+        x = I64(GB[str(r[0])]) @ m_.T; lo, hi = x.min(0), x.max(0); s = R.ax(da)
         lo, hi = lo + off, hi + off; i1, i2 = R.ax(da), R.ax(db); cl, ch = np.full(3, -INF), np.full(3, INF); cl[i1], ch[i1], cl[i2], ch[i2] = B[2][i1] - 2, B[2][i1] + 7, A[2][i2] - 2, A[2][i2] + 7
-        if np.maximum(lo - ch, cl - hi).max() > 3:                          # 箱（通り道からはみ出したセル）は、2 本の通り道が交わる所の 3 マス以内にないとおかしい
+        if np.maximum(lo - ch, cl - hi).max() > 3:                          # 箱（予定どおりの無傷の宇宙船と違うマス、消される宇宙船が最後に無傷でいるときのマス、2 本の列の交わる所を、全部入れた箱）は、2 本の通り道が交わる所の 3 マス以内にないとおかしい
             bad.append(("箱の場所", a, b))
         E.append((a, b, lo, hi))
     if True:                                                                # カウンターの列が、検査した部品（今の module）と同じか。上の乱れが、信号線と判定の列から離れているか

@@ -8,7 +8,7 @@
 
 Hi everyone,
 
-I have been working on the 3D rule **B5/S36** (Bays notation 3,6/5, 26 neighbours). I believe any counter machine can be built in it from a **finite** pattern, which would make the rule Turing complete. The argument is partly computer-checked. So far it has only been reviewed with the help of AI (five rounds; the fixes after the fifth round have not been re-reviewed), not by a human expert, so please treat it as a **claim that needs checking**, not as an established result. I would be very grateful if someone could try to break it.
+I have been working on the 3D rule **B5/S36** (Bays notation 3,6/5, 26 neighbours). I believe any counter machine can be built in it from a **finite** pattern, which would make the rule Turing complete. The argument is partly computer-checked. So far it has only been reviewed with the help of AI (six rounds; the fixes after the sixth round have not been re-reviewed), not by a human expert, so please treat it as a **claim that needs checking**, not as an established result. I would be very grateful if someone could try to break it.
 
 **What it is built from**
 

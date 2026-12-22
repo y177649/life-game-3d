@@ -5,6 +5,8 @@
  3. カウンター：1 回の ±1 が使う枠の範囲と、静物へ向かう宇宙船が高さ 0 を通る時刻（補題 4）
  4. カウンター：静物のまわりの反応の箱（列の通り道の中のセルも含む）と長さ。ほかの列の通り道との距離（補題 4：数が大きいとき）
  5. カウンター：操作のコマの始まりから測って、静かな状態と違う枠が初めて部品に入る時刻と、静かな状態に戻ったと確かめた時刻（補題 4：操作どうしは重ならない）
+ 6. 判定の宇宙船が続けて当たっても、数 0 の静物の 4 セルは毎世代生きている（答えの読み方）
+ 7・8. 宇宙船のすき間と前の端、カウンターの中のものに近づく範囲（補題 1 の貼り合わせ）
 文書に書いた数（この中の LIMIT）を超えたら不合格にする。
 usage: python -X utf8 logic36_bounds.py DIR"""
 import json
@@ -19,9 +21,9 @@ import logic36_r110_proof as PF
 from logic36 import GP, P
 from logic36_circuit import SH, V, Z
 from logic36_compile import OPW, module
-from logic36_layout_proof import prism
+from logic36_layout_proof import BOXES, prism, splash
 
-LIMIT = dict(枠=3, 衝突の間=44, 横=(-12, 17), 枠の範囲={"+": (27, 209), "-": (30, 144)}, 通る={"+": (140, 209.5), "-": (140, 143.5)}, 反応=((-3, -2, -31), (8, 17, 33)), 終わり=18, 高さの差=10, 静か=dict(op=11052, 始まり=1076, 判定の始まり=-248, 判定=1472))
+LIMIT = dict(枠=3, 衝突の間=45, 横=(-12, 17), 枠の範囲={"+": (27, 209), "-": (30, 144)}, 通る={"+": (140, 209.5), "-": (140, 143.5)}, 反応=((-3, -2, -31), (8, 17, 33)), 終わり=18, 高さの差=10, 静か=dict(op=11052, 始まり=1117, 判定の始まり=-213, 判定=1452))
 
 
 def reaction(L, f, k):
@@ -38,13 +40,13 @@ def reaction(L, f, k):
 
 
 if __name__ == "__main__":
-    o = sys.argv[1]; R.init(o); d = json.load(open(K.OUT)); WA, WB = PF.WA, PF.WB; allok = True
+    o = sys.argv[1]; R.init(o); d = json.load(open(K.OUT)); GB = json.load(open(BOXES)); WA, WB = PF.WA, PF.WB; allok = True
     span, ext, side = 0, [], []
     for i, r in enumerate(d["kinds"]):
         ok, q, box = d["result"][str(i)]
         if not ok or box is None:
             continue
-        A, B = K.base(r); lo, hi = np.array(box); ia, ib = R.ax(A[0]), R.ax(B[0]); ext.append((lo[ia] - B[2][ia], hi[ia] - B[2][ia], lo[ib] - A[2][ib], hi[ib] - A[2][ib])); ic = 3 - ia - ib; side += [(lo[ic] - x[2][ic], hi[ic] - x[2][ic]) for x in (A, B)]
+        A, B = K.base(r); lo, hi = np.array(box); ia, ib = R.ax(A[0]), R.ax(B[0]); g0, g1 = np.array(GB[str(i)]); ext.append((g0[ia] - B[2][ia], g1[ia] - B[2][ia], g0[ib] - A[2][ib], g1[ib] - A[2][ib])); ic = 3 - ia - ib; side += [(g0[ic] - x[2][ic], g1[ic] - x[2][ic]) for x in (A, B)]
         for t0 in range(GP):                                                # 静かな時の位相は種類で違うので、48 通りすべてで調べる
             sl = []
             for dv, ta, qa in (A, B):
@@ -55,7 +57,7 @@ if __name__ == "__main__":
                         sl.append(s)
             span = max(span, max(sl) - min(sl) + 1 if sl else 0)
     e = np.array(ext); ok = span <= LIMIT["枠"]; allok &= ok; print("1. 48 世代に箱へ近づく枠は、続く", span, "枠の中", "★" if ok else "超える")
-    need = max(e[:, 3].max(), e[:, 1].max()) - min(e[:, 2].min(), e[:, 0].min()) + 3; print("2. 箱の広がり：消す列に沿って", e[:, 0].min(), "〜", e[:, 1].max(), "、消される列に沿って", e[:, 2].min(), "〜", e[:, 3].max(), "→ 同じ列の衝突は", need, "マス離せばよい", "★" if need <= LIMIT["衝突の間"] else "超える"); allok &= bool(need <= LIMIT["衝突の間"])
+    need = max(e[:, 3].max(), e[:, 1].max()) - min(e[:, 2].min(), e[:, 0].min()) + 3; print("2. 広げた箱の広がり：消す列に沿って", e[:, 0].min(), "〜", e[:, 1].max(), "、消される列に沿って", e[:, 2].min(), "〜", e[:, 3].max(), "→ 同じ列の衝突は", need, "マス離せばよい", "★" if need <= LIMIT["衝突の間"] else "超える"); allok &= bool(need <= LIMIT["衝突の間"])
     w = np.array(side); w = (int(w[:, 0].min()), int(w[:, 1].max())); ok = w[0] >= LIMIT["横"][0] and w[1] <= LIMIT["横"][1]; allok &= ok; print("   2 本に直角な向きには、それぞれの列の高さから", w, "★" if ok else "超える")
     h = max(max(abs(v) for a, v in enumerate(k[1:4]) if a not in (R.ax(da), R.ax(db))) for (da, db), T in K.table(d["kinds"]).items() for k, (i, _) in T.items() if d["result"][str(i)][0]); ok = h <= LIMIT["高さの差"]; allok &= ok; print("   当たる 2 本の高さの差は、最大", h, "★" if ok else "超える")
     L, inp, own, pat = module(o)
@@ -74,11 +76,20 @@ if __name__ == "__main__":
     def window(gaps, tail):                                                 # logic36_module_proof.py の first と end と同じ式。コマの 0 枠目を 0 とする
         far = {n: 160 if n in ("T", "A0", "A1") else 60 + abs(int(q[R.ax(v)])) for n, (v, _, q) in inp.items()}; return min(int(inp[n][1] + GP * min(g) - far[n] / .75) for n, g in gaps.items()), max(int(inp[n][1] + GP * max(g)) for n, g in gaps.items()) + tail
     w = {s: window({n: [x + OPW for x in v] for n, v in pat[s].items() if v}, 3600) for s in "+-"}; w["T"] = window({"T": [0]}, 1500 - GP); q = LIMIT["静か"]; ok = max(w["+"][1], w["-"][1]) <= q["op"] and min(w["+"][0], w["-"][0]) >= q["始まり"] and w["T"][0] >= q["判定の始まり"] and w["T"][1] <= q["判定"]; allok &= ok
-    print("5. コマの始まりから、違う枠が入り始める時刻と、静かな状態に戻った時刻：+1", w["+"], "-1", w["-"], "、判定（戻るのは、次のコマの始まりから）", w["T"], "★" if ok else "超える")
+    print("5. コマの始まりから、違う枠が入り始める時刻と、静かな状態に戻った時刻：+1", w["+"], "-1（数 1 では、静物まで昇る 20 世代を足す）", w["-"], "、判定（戻るのは、次のコマの始まりから）", w["T"], "★" if ok else "超える")
     dv, ta, qa = inp["T"]; bl = np.array(L.D["block"], np.int64); e, n = bl.copy(), 0       # 6. 数 0 の静物に判定の宇宙船が続けて当たっても、静物の 4 セルは毎世代そのまま（止まったあと、答えを読む時のため）
     for s in range(12):
         e = np.concatenate([e, SH[dv].at(-160) + qa])
         for _ in range(GP):
             e = M2.run(e, 1, 200000); n += {tuple(x) for x in bl.tolist()} <= {tuple(x) for x in e.tolist()}
     ok = n == 12 * GP; allok &= ok; print("6. 判定の宇宙船が 12 隻続けて来る間、数 0 の静物の 4 セルが生きている世代", n, "/", 12 * GP, "★" if ok else "変わる")
+    gap = min(int((SH[d].at(t + GP) @ V(*d)).min() - (SH[d].at(t) @ V(*d)).max()) for d in SH for t in range(P)); f = {d: [int((SH[d].at(t) @ V(*d)).max()) for t in range(2 * P)] for d in SH}; back = max(v[a] - v[c] for v in f.values() for a in range(P) for c in range(a, 2 * P)); ok = gap >= 3 and back == 0; allok &= ok      # 7. 貼り合わせ（補題 1 の 2）で使う、宇宙船の形
+    print("7. 同じ列の続く 2 隻の、進む向きの座標の差は", gap, "以上、宇宙船の前の端の戻り", back, "★" if ok else "超える"); A = {**inp, **own}; far = {}
+    for n, (d, t, qn) in inp.items():                                       # 8. 入り口の列と判定の列が、同じカウンターのほかの列や乱れの箱に 3 マス未満に近づく所。列の決めた点から、進む向きに測る
+        a, b = prism(inp[n]); i = R.ax(d); sg = int(np.sum(d)); v = []
+        for c, e in [prism(A[m]) for m in A if m != n] + splash(o):
+            if np.maximum(c - b, a - e).max() < 3:
+                v += [(int(x) - int(qn[i])) * sg for x in (max(a[i], c[i]) - 3, min(b[i], e[i]) + 3)]
+        far[n] = (min(v), max(v))
+    ok = min(v[0] for v in far.values()) >= -150 and far["T"][1] <= 150; allok &= ok; print("8. 入り口と判定の列が、カウンターの中のものに近づく範囲（マス）", far, "★" if ok else "超える")
     print("★ 合格" if allok else "不合格")

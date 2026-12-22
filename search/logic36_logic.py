@@ -36,7 +36,7 @@ def read_layout(p):
     """置き方を読む：logic36_compile.py の .pkl か、runs/ に保存した .json.gz"""
     if p.endswith(".pkl"):
         return pickle.load(open(p, "rb"))
-    D = json.load(gzip.open(p)); D["L"] = {k: (tuple(l[0]), l[1], np.array(l[2])) for k, l in D["L"].items()}; D["kill"] = [tuple(x) for x in D["kill"]]; D["base"] = {int(k): v for k, v in D["base"].items()}; D["prog"] = [tuple(i) for i in D["prog"]]; return D
+    D = json.load(gzip.open(p)); D["L"] = {k: (tuple(l[0]), l[1], np.array(l[2], dtype=np.int64)) for k, l in D["L"].items()}; D["kill"] = [tuple(x) for x in D["kill"]]; D["base"] = {int(k): v for k, v in D["base"].items()}; D["prog"] = [tuple(i) for i in D["prog"]]; return D
 
 
 def phases(D):
@@ -120,11 +120,16 @@ def spot(D, n, o):
 
 
 def wiring(D):
-    """配線の書き方の検査（論理式に戻す前に行う）：配置の項目が決まったものだけか。時刻・位置・衝突の場所・枠のずれが整数か（大きさの上限はない）。
+    """配線の書き方の検査（論理式に戻す前に行う）：配置の項目が決まったものだけか。命令表が正しい形で、カウンターの番号が重ならない整数か。時刻・位置・衝突の場所・枠のずれが整数か（大きさの上限はない）。
     中継は、ちょうど 1 本に消され、どこかの列を消し、たどると中継でない列に着くか（輪がないか）。カウンターの中の列 K・L は、衝突の表に出ないか"""
     bad = [("余分な項目", k) for k in set(D) - {"L", "kill", "N", "prog", "base", "pat", "regs", "ev"}]; whole = lambda v: all(isinstance(x, (int, np.integer)) and not isinstance(x, bool) for x in np.ravel(np.asarray(v, dtype=object)))
     bad += [] if whole(D["N"]) and D["N"] > 0 else [("整数でない値", "N")]
     bad += [("整数でない値", n) for n, (d, t, q) in D["L"].items() if not (whole(t) and whole(q) and whole(d) and sorted(abs(int(x)) for x in d) == [0, 0, 1])] + [("整数でない値", k[0], k[2]) for k in D["kill"] if len(k) != 5 or not whole(k[1::2] + k[4:])] + [("整数でない値", r) for r, (Q, t) in D["base"].items() if not (whole(Q) and whole(t))]
+    to = lambda x: x == "H" or whole(x) and 0 <= x < len(D["prog"]); n = len(D["regs"])
+    if not (whole(D["regs"]) and len({int(r) for r in D["regs"]}) == n and all(whole(r) for r in D["base"]) and n > 0):      # 番号が 1 と "1" のように、列の名前では区別できないものを通さない
+        bad.append(("カウンターの番号", list(D["regs"]), list(D["base"])))
+    bad += [] if D["prog"] else [("命令表", "空")]
+    bad += [("命令表", j, i) for j, i in enumerate(D["prog"]) if not (len(i) == {"inc": 3, "dec": 4}.get(i[0]) and whole(i[1]) and all(to(x) for x in i[2:]))]
     if bad:
         return bad
     if max(abs(int(x)) for v in [k[1::2] + k[4:] for k in D["kill"]] + [l[1:] for l in D["L"].values()] + list(D["base"].values()) for y in v for x in np.ravel(y)) > 10 ** 15:

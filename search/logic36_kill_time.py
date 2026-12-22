@@ -2,7 +2,8 @@
 続く 4 枠の有無 4^4 = 256 通りをすべて含む列を流し、消される 64 隻について、交わる点を通る前後 60 世代の毎世代の「無傷かどうか」の並びを、1 隻どうしだけをぶつけた時の並びと比べる。
 「無傷」は、その宇宙船のマスが全部生きていること。52 番だけは、なくなった 1 世代あとに、ほかのセルも合わせて 1 世代だけマスがそろうが、これもまわりの枠によらない。
 これが同じなら、静かな時（宇宙船のほかに何もない時）の形は、まわりの枠の有無だけで決まる。
-usage: python -X utf8 logic36_kill_time.py DIR [始め 終わり]"""
+usage: python -X utf8 logic36_kill_time.py DIR [始め 終わり]
+       python -X utf8 logic36_kill_time.py DIR boxes [出力.json]   広げた箱（grown）を全部の種類で計算して保存する"""
 import json
 import os
 import sys
@@ -46,6 +47,16 @@ def times(A, B, seq):
     return out, len(x)
 
 
+def grown(r, box):
+    """貼り合わせに使う、広げた箱。乱れの箱に、消される宇宙船が最後に無傷でいる世代のマスと、2 本の列の交わる所（どちらの通り道のマスとも、もう 1 本の通り道から 2 マス以内になりうる範囲）を加える"""
+    A, B = K.base(r); o = times(A, B, [3])[0][0].index(False) - NEAR - 1; t = B[1] + P * np.dot((A[2] - B[2]) * np.abs(V(*B[0])), V(*B[0])) / 15; y = PF.ship(B, 0, int(np.floor(t)) + o); ia, ib = R.ax(A[0]), R.ax(B[0]); ic = 3 - ia - ib; C = np.zeros((2, 3), np.int64)
+    C[:, ia] = B[2][ia] + PF.WA - 2, B[2][ia] + PF.WB + 2; C[:, ib] = A[2][ib] + PF.WA - 2, A[2][ib] + PF.WB + 2; C[:, ic] = min(A[2][ic], B[2][ic]) + PF.WA, max(A[2][ic], B[2][ic]) + PF.WB
+    return [np.minimum.reduce([box[0], y.min(0), C[0]]).tolist(), np.maximum.reduce([box[1], y.max(0), C[1]]).tolist()]
+
+
+GROWN = "runs/logic_3-6-5_kind_boxes.json"
+
+
 def job(a):
     i, r = a; A, B = K.base(r); ref = times(A, B, [3])[0][0]; n = ref.index(False)
     try:
@@ -56,6 +67,8 @@ def job(a):
 
 
 if __name__ == "__main__":
+    if sys.argv[2:3] == ["boxes"]:
+        R.init(sys.argv[1]); d = json.load(open(K.OUT)); out = {str(i): grown(r, d["result"][str(i)][2]) for i, r in enumerate(d["kinds"]) if d["result"][str(i)][0]}; json.dump(out, open(sys.argv[3] if len(sys.argv) > 3 else GROWN, "w")); print("広げた箱", len(out)); sys.exit()
     R.init(sys.argv[1]); d = json.load(open(K.OUT)); L = [(i, r) for i, r in enumerate(d["kinds"]) if d["result"][str(i)][0]]; L = L[slice(*map(int, sys.argv[2:4]))] if len(sys.argv) > 3 else L; t0 = time.time(); bad, t = [], []
     with Pool(int(os.environ.get("NP", 6)), R.init, (sys.argv[1],)) as p:
         for k, (i, ok, n, why) in enumerate(p.imap_unordered(job, L)):

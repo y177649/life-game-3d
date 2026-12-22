@@ -16,7 +16,7 @@ from logic36 import GP, P
 from logic36_circuit import SH, V
 from logic36_cluster import Board
 from logic36_compile import module, part_of
-from logic36_layout_proof import check
+from logic36_layout_proof import check, settle
 from logic36_logic import read_layout, simulate
 
 REG, PER = 330, 96
@@ -89,7 +89,7 @@ class Quiet:
 
 def start(o, D, n0, log=print):
     """(盤面, 始まりの時刻, 銃の場所)"""
-    L, kill, N = D["L"], D["kill"], D["N"]; bad, s, G = check(o, D); log("間隔の検査", "★ 合格" if not bad else bad[:5], s, flush=True); assert not bad
+    bad = check(o, D)[0]; D = D if bad else settle(D); L, kill, N = D["L"], D["kill"], D["N"]; bad, s, G = (bad, None, None) if bad else check(o, D); log("間隔の検査", "★ 合格" if not bad else bad[:5], s, flush=True); assert not bad
     Q = Quiet(D); Q.check(); hit = min(L[b][1] + P * kb + GP * m for a, ka, b, kb, m in kill if a == "START"); T0 = int(hit) - 800; ev = {n: [] for n in L}; mid = {n: set() for n in L}; C, NM = [], []; b = Board(); b.t = T0
     for a, ka, c, kb, m in kill:
         ev[a].append(ka); ev[c].append(kb)
@@ -164,7 +164,7 @@ def counts(b, D, B):
 
 
 if __name__ == "__main__":
-    o, path, n0, F = sys.argv[1], sys.argv[2], [int(x) for x in sys.argv[3].split(",")], int(sys.argv[4]); out = sys.argv[5] if len(sys.argv) > 5 else None; R.init(o); D = read_layout(path); t0 = time.time(); B = np.array(module(o)[0].D["block"], np.int64)
+    o, path, n0, F = sys.argv[1], sys.argv[2], [int(x) for x in sys.argv[3].split(",")], int(sys.argv[4]); out = sys.argv[5] if len(sys.argv) > 5 else None; R.init(o); D = settle(read_layout(path)); t0 = time.time(); B = np.array(module(o)[0].D["block"], np.int64)
     end, log = simulate(D, n0, F); print("論理の計算：終わりの数", end, [(f, r, op, c) for f, r, op, c, st, part in log if op], flush=True)
     b, T0, G, ev = start(o, D, dict(enumerate(n0))); CT = cull_table(o, D, G, ev); FR = D["N"] * GP; print("列", len(D["L"]), "銃", len(G), "はじめのセル", b.population(), "塊", len(b.id), "1 コマ", FR, "世代", round(time.time() - t0), "秒", flush=True); hist = []; prev = None; halt = [n for n in D["L"] if n[0] == "Z"]
     if out:
