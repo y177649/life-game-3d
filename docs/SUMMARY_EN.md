@@ -36,7 +36,7 @@ A two-instruction machine (while A > 0: A−−, B++; then halt) was simulated g
 | by 97,200 | 0 | 1 |
 | by 160,800 | 0 | 2 |
 
-The halt signal was seen at generation 240,800. To keep it small, this machine uses a special compact layout that leaves out the circuit that selects between instructions; it is not the output of the general compiler.
+The halt signal was seen at generation 240,800. A second layout of the same machine, started with A = 2, B = 1 (1,724,862 cells), reached A = 0, B = 3 by generation 328,400, and its halt signal was seen at generation 413,600. To keep it small, this machine uses a special compact layout that leaves out the circuit that selects between instructions; it is not the output of the general compiler.
 
 **What I would like to know**
 
