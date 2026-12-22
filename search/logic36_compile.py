@@ -6,7 +6,7 @@
        V_j = S_j ∧ 0 でない（1 コマあとに -1、2 コマあとに b）    Z_j = S_j ∧ 0（1 コマあとに a）
   型の輪 R（1 周 N 枠）と PLUS / MINUS から C_l（今の命令で入り口 l のどの枠を空けるか）、X_{l,r} = C_l ∧ 選ばれた r が、入り口の列を消す
 列の上の場所は 15 マス単位。どの列も、消される場所は負、ほかの列を消す（読む）場所は正にする。
-usage: python -X utf8 logic36_compile.py DIR 機械の名前 N 種 秒"""
+usage: python -X utf8 logic36_compile.py DIR 機械の名前 N 種 秒 [範囲]"""
 import itertools
 import json
 import os
@@ -25,6 +25,17 @@ from logic36_zero import tests
 GAP = 11; OPW = 140                                                         # 宇宙船の列どうしの間隔の下限、コマの中で ±1 を始める枠
 MACHINES = {"move": [("dec", 0, "H", 1), ("inc", 1, 0)],                    # r0 を r1 へ移す
             "double": [("dec", 0, "H", 1), ("inc", 1, 2), ("inc", 1, 0)]}
+# Korec の万能レジスター機械 U22（arXiv:1312.4414 と 1009.2706 の表）。(番号, レジスター, 行き先) は +1、(番号, レジスター, 引けたとき, 0 のとき) は -1。
+# どちらの論文の表も q27 の 0 のときが q1 だが、それだと答えの R0 を増やす唯一の命令 q29 に行けない。q29 の誤植と考えて直した（Korec 1996 の原文では未確認）
+U22 = """1 1 3 6;3 7 1;4 5 6 7;6 6 4;7 6 9 4;9 5 10;10 7 12 13;12 1 7;13 6 33 1;33 6 14;14 4 1 16;16 5 18 23;18 5 20 27;20 5 22 30;22 4 16;23 2 32 25;25 0 1 32;27 3 32 29;29 0 1;30 2 31;31 3 32;32 4 1 H"""
+
+
+def _u22():
+    r = [x.split() for x in U22.split(";")]; ix = {x[0]: i for i, x in enumerate(r)} | {"H": "H"}
+    return [("inc", int(x[1]), ix[x[2]]) if len(x) == 3 else ("dec", int(x[1]), ix[x[3]], ix[x[2]]) for x in r]
+
+
+MACHINES["u22"] = _u22()
 
 
 def module(o, rec=1, it=0):
@@ -74,7 +85,7 @@ class Net:
 
     def gate(self, nm, src, reach=(6, 150)):
         """新しい列 nm を、src に消される銃の列として置く（枠の番号は src と同じ）"""
-        for _ in range(4000):
+        for _ in range(20000):
             ds = R.perp(self.L[src][0]); d = ds[self.rng.integers(4)]; LK = R.LK(self.L[src][0], d); L = LK[self.rng.integers(len(LK))]; k = int(self.rng.integers(*reach))
             if not self.spaced(src, k):
                 continue
@@ -83,9 +94,9 @@ class Net:
                 self.put(nm, l, self.o[src]); self.link(src, k, nm, kb); return
         raise RuntimeError(f"置けない {nm}")
 
-    def under(self, nm, dst, kz=(-150, -20)):
+    def under(self, nm, dst, kz=(-300, -20)):
         """dst を消す新しい列 nm を置く"""
-        for _ in range(4000):
+        for _ in range(20000):
             ds = R.perp(self.L[dst][0]); d = ds[self.rng.integers(4)]; LK = R.LK(d, self.L[dst][0]); L = LK[self.rng.integers(len(LK))]; k = int(self.rng.integers(*kz))
             if not self.spaced(dst, k):
                 continue
@@ -114,6 +125,30 @@ class Net:
                     self.link(ch[i], pos[i], nms[i], 0)
                 self.link(nms[-1], pos[-1], dst, kb, m); return
         raise RuntimeError(f"つなげない {src} → {dst} m={m} 候補 {c}")
+
+    def connect(self, a, b, adv, t_end):
+        """a から b へつなぐ。だめなら、否定を 2 回はさんで出発点か到着点を別の場所へ移してから、もう一度試す（値は変わらない）"""
+        why = "届く道のりの組がない"
+        for trial in range(9):
+            u = (self.L[b][1] - self.L[a][1] + GP * self.N * adv) / P        # 使える時間（15 マス単位の道のり）
+            for n, km in ((2, 500), (4, 500), (2, 1000), (4, 1000), (6, 1000), (4, 1500), (6, 1500), (4, 3000), (6, 3000)):
+                if u / (n + 1) > km * .8 or time.time() > t_end:            # 道のりが長すぎて届かない組は飛ばす
+                    continue
+                try:
+                    self.route(a, b, adv, n, kmax=km, tries=1, sec=2 + trial); return n, trial, ""
+                except RuntimeError as e:
+                    why = str(e)
+            if time.time() > t_end:
+                break
+            self.cnt = getattr(self, "cnt", 0) + 1; g = f"g{self.cnt}_"
+            try:
+                if trial % 2 == 0:
+                    self.gate(g + "0", a, (25 if a[0] == "T" else 6, 150)); self.gate(g + "1", g + "0"); a = g + "1"
+                else:
+                    self.under(g + "0", b, (-300, -20 if b[0] in "TAW" else -6)); self.under(g + "1", g + "0", (-150, -6)); b = g + "1"
+            except RuntimeError as e:                                       # まわりが混んでいて置き直せない。次は反対側を試す
+                why = str(e)
+        return None, trial, why
 
 
 STAGE = {"U": 0, "NOP": .8, "R": 1.2, "NC": 2.6, "NSEL": 3.2, "V": 6, "Z": 6}      # 列の場所 0 に来る時刻の目安（1 コマの 1/7 を 1 とする）。カウンターは 5
@@ -162,20 +197,13 @@ def compile_(o, prog, N, seed, span=1500):
 
 
 if __name__ == "__main__":
-    o, name, N, seed, sec = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), float(sys.argv[5]); t0 = time.time(); net, todo = compile_(o, MACHINES[name], N, seed)
+    o, name, N, seed, sec = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), float(sys.argv[5]); span = int(sys.argv[6]) if len(sys.argv) > 6 else 1500; t0 = time.time(); net, todo = compile_(o, MACHINES[name], N, seed, span)
     print("列", len(net.L), "つなぐ所", len(todo), round(time.time() - t0, 1), "秒", flush=True); bad = 0
     todo.sort(key=lambda x: (len(x) < 4, -net.L[x[0]][1]))
-    for a, b, adv, *_ in todo:
-        t = time.time(); done = False
-        u = (net.L[b][1] - net.L[a][1] + GP * N * adv) / P                   # 使える時間（15 マス単位の道のり）
-        for n, km in ((2, 500), (4, 500), (2, 1000), (4, 1000), (6, 1000), (4, 1500), (4, 700), (6, 1500)):
-            if u / (n + 1) > km * .8:                                       # 道のりが長すぎて届かない組は飛ばす
-                continue
-            try:
-                net.route(a, b, adv, n, kmax=km, tries=1); done = True; break
-            except RuntimeError as e:
-                msg = str(e)
-        bad += not done; print(a, "→", b, adv, f"中継 {n}" if done else "★" + msg, round(time.time() - t, 1), flush=True)
+    for k, (a, b, adv, *_) in enumerate(todo):
+        t = time.time(); n, trial, msg = net.connect(a, b, adv, t0 + sec); bad += n is None
+        if n is None or trial or k % 20 == 0:
+            print(k, a, "→", b, adv, f"中継 {n} 置き直し {trial}" if n else "★" + msg, round(time.time() - t, 1), "秒", round(time.time() - t0), flush=True)
         if time.time() - t0 > sec:
             break
-    print("列", len(net.L), "失敗", bad, round(time.time() - t0), "秒"); pickle.dump(dict(L=net.L, kill=net.kill, ev=net.ev, N=N, prog=net.prog, base=net.base, pat=net.pat, regs=net.regs), open(os.path.join(o, f"compile_{name}.pkl"), "wb"))
+    print("列", len(net.L), "失敗", bad, "残り", len(todo) - k - 1, round(time.time() - t0), "秒"); pickle.dump(dict(L=net.L, kill=net.kill, ev=net.ev, N=N, prog=net.prog, base=net.base, pat=net.pat, regs=net.regs), open(os.path.join(o, f"compile_{name}{'' if not bad and not todo[k + 1:] else '_途中'}.pkl"), "wb"))
