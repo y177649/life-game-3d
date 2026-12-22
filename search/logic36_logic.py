@@ -158,6 +158,18 @@ def netlist(D):
     bad += [("判定の前後", n) for n in ka if n[:2] == "T." and min(ka[n]) < 20] + [("入り口", n) for n in kb if n.split(".")[0] in INS + ("T",) and max(kb[n]) > -20]; return bad
 
 
+def halt_wait(D):
+    """止まった合図のあと、始まった ±1 が全部、高さ 0 を通り過ぎるまで待つ世代の数（答えの読み方。はじめの数によらない）。
+    合図の時刻は、止まる命令の列の、最後に消される場所を枠 0 の宇宙船が通る時刻で測る（本当に見る場所はそれより先なので、待つ時間は余る）。
+    命令の始まるコマを 0 とすると、±1 のコマは、+1 の命令なら 0、-1 なら 1。ほかのカウンターの ±1 は、前の命令のものなので -1 以前"""
+    F, r = D["N"] * GP, 0
+    for j, i in enumerate(D["prog"]):
+        for n, to, f in [(f"S{j}", i[2], 0)] if i[0] == "inc" else [(f"Z{j}", i[2], None), (f"V{j}", i[3], 1)]:
+            if to == "H":
+                t = D["L"][n][1] + P * max(kb for a, ka, b, kb, m in D["kill"] if b == n); r = max([r] + [b[1] + GP * 209.5 + F * (f if q == i[1] and f is not None else -1) - t for q, b in D["base"].items()])
+    return int(np.ceil(r))
+
+
 def trace_of(log):
     """記録から、実行された命令の列を取り出す：コマの順の (操作, カウンター)"""
     return [(x[2], x[1]) for x in sorted(log, key=lambda x: x[0]) if x[2]]

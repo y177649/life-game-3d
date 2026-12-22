@@ -7,6 +7,7 @@
  1b. 消す枠のずれ m が、2 本の列の時刻と合っているか。箱が、通り道の交わる所にあるか
  1c. カウンターの列と、±1 の型（空ける枠）が、検査した部品とまったく同じか
  1d. 置き方に書かれた衝突の場所（ka, kb）が、列の位置から決まる場所と合っているか。どの列でも、消される場所がすべて、ほかの列を消す場所より手前か
+ 0. 1 コマの枠数 N が 400 以上か（補題 4 の仮定）。命令表に出るカウンターと、部品の置き場所の一覧（base）と、カウンターの一覧（regs）が合うか。カウンターの列の名前を持つ列は、どれも検査した部品の列か
  4. 衝突の箱が、当事者でない列や、ほかの箱と離れているか。同じ列の上の衝突どうしも離れているか
 usage: python -X utf8 logic36_layout_proof.py DIR 置き方.pkl"""
 import json
@@ -52,6 +53,11 @@ def check(o, D, guns=None, log=print):
     kinds = json.load(open(K.OUT)); T = K.table(kinds["kinds"]); L, kill = D["L"], D["kill"]; nm = list(L); PART = {"T", "A0", "A1", "W0", "W1", "W2"}; bad = []
     reg = lambda n: n.split(".")[1] if "." in n and (n.split(".")[0] in PART or n[0] in "LK") else None      # カウンターの部品の列なら、その番号
     inner = lambda n: n[0] in "LK" and "." in n                              # カウンターの中の銃の列（銃は部品の計算に入っている）
+    if D["N"] < 400:                                                        # 0. 補題 4・6 が使う条件
+        bad.append(("コマの枠数", D["N"]))
+    if not {i[1] for i in D["prog"]} <= set(D["regs"]) or set(D["regs"]) != set(D["base"]):
+        bad.append(("カウンターの一覧", sorted(D["regs"]), sorted(D["base"])))
+    _, inp, own, pat = module(o); part = {**inp, **own}; bad += [("カウンターにない列", n) for n in nm if reg(n) and (n.split(".")[0] not in part or reg(n) not in {str(r) for r in D["base"]})]
     LO, HI = (np.array(v) for v in zip(*(prism(L[n]) for n in nm))); ix = {n: i for i, n in enumerate(nm)}; pair = {(a, b) for a, _, b, _, _ in kill} | {(b, a) for a, _, b, _, _ in kill}
     for i, n in enumerate(nm):                                              # 2. 列どうし
         for j in near(LO[i], HI[i], LO, HI):
@@ -73,10 +79,10 @@ def check(o, D, guns=None, log=print):
         if np.maximum(lo - ch, cl - hi).max() > 3:                          # 箱（通り道からはみ出したセル）は、2 本の通り道が交わる所の 3 マス以内にないとおかしい
             bad.append(("箱の場所", a, b))
         E.append((a, b, lo, hi))
-    if D["base"]:                                                           # カウンターの列が、検査した部品（今の module）と同じか。上の乱れが、信号線と判定の列から離れているか
-        _, inp, own, pat = module(o); part = {**inp, **own}; bad += [("型", k, w) for k in D["pat"] for w in set(pat[k]) | set(D["pat"][k]) if sorted(pat[k].get(w, [])) != sorted(D["pat"][k].get(w, []))]
+    if True:                                                                # カウンターの列が、検査した部品（今の module）と同じか。上の乱れが、信号線と判定の列から離れているか
+        bad += [("型", k, w) for k in D["pat"] for w in set(pat[k]) | set(D["pat"][k]) if sorted(pat[k].get(w, [])) != sorted(D["pat"][k].get(w, []))]
         for r, (Q, t) in D["base"].items():
-            bad += [("部品の列", n, r) for n, (d, a, q) in part.items() if tuple(L[f"{n}.{r}"][0]) != tuple(d) or L[f"{n}.{r}"][1] != a + t or (np.asarray(L[f"{n}.{r}"][2]) != np.asarray(q) + np.array(Q)).any()]
+            bad += [("部品の列", n, r) for n, (d, a, q) in part.items() if f"{n}.{r}" not in L or tuple(L[f"{n}.{r}"][0]) != tuple(d) or L[f"{n}.{r}"][1] != a + t or (np.asarray(L[f"{n}.{r}"][2]) != np.asarray(q) + np.array(Q)).any()]
         for lo, hi in splash(o):
             if hi[2] == INF:
                 bad += [("上の乱れと信号線", n) for n in ("W0", "W1", "W2") if len(near(lo, hi, *(v[None] for v in prism(part[n]))))]

@@ -1,10 +1,11 @@
 """3,6/5：証明の文書（docs/PROOF_TURING.md）の「検査の一覧」を、まとめてやり直す。必要なファイルは全部 runs/ にある。
 usage: python -X utf8 logic36_verify.py [short|long]
   short（数分）：論理式、間隔（わざと壊した配置が不合格になることも）、文書に書いた数、配線の補題
-  long（数時間）：short に加えて、銃 48 通り、衝突 731 種類（runs/ の結果を使わず、始めから）、カウンター（+1・-1・判定）、1+1 を丸ごと動かす
+  long（数時間）：short に加えて、銃 48 通り、衝突 731 種類（runs/ の結果を使わず、始めから）、消える時刻、カウンター（+1・-1・判定）、1+1 を丸ごと動かして止まった合図を見る
 結果は results/verify/ に書く。1 つでも不合格なら、終了コードが 1 になる"""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -50,9 +51,26 @@ def broken(o=DIR):
         (q0, t0), (q1, t1) = (E["base"][r] for r in (0, 1)); dq = np.array(q0) + [0, 0, 40] - np.array(q1); E["base"][1] = ((np.array(q1) + dq).tolist(), t1)
         for n in [n for n in E["L"] if n.endswith(".1")]:
             moved(E, n, 0, dq)
-    for nm, f in (("消す枠を 1 つ変える", slot), ("型を 3 枠ずらす", pattern), ("衝突の場所の書きまちがい", place), ("カウンターどうしが近い", twin), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
+
+    def lost(E):
+        del E["base"][1]
+
+    def empty(E):                                                           # 一覧を空にして、+1 の型を変える
+        E["base"] = {}; E["pat"]["+"]["W0"] = [5, 6]
+
+    def small(E):
+        E["N"] = 300
+
+    def extra(E):                                                           # カウンター 0 の列のような名前の、部品にない列
+        E["L"]["K9_9.0"] = E["L"]["T.0"]
+    for nm, f in (("カウンターが一覧にない", lost), ("カウンターの一覧が空で、型もちがう", empty), ("1 コマが 300 枠", small), ("カウンターの中に、部品にない列", extra), ("消す枠を 1 つ変える", slot), ("型を 3 枠ずらす", pattern), ("衝突の場所の書きまちがい", place), ("カウンターどうしが近い", twin), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
         E = copy.deepcopy(D); f(E); r[nm] = {x[0] for x in check(o, E)[0]}
     return r
+
+
+def halt(o=DIR):
+    """丸ごと 1+1 の、はじめの形と終わりの形（results/verify/run_*）で、止まった合図の列を見る。戻り値：[はじめに見た枠, いた数, 終わりに見た枠, いた数]"""
+    r = subprocess.run([sys.executable, "-X", "utf8", "logic36_halt.py", o, LAYOUTS["addmachine_layout"], "1,1", "7", f"{OUT}/run_start.npy", f"{OUT}/run_now.npz"], capture_output=True, text=True, encoding="utf8"); open(f"{OUT}/止まった合図.txt", "w", encoding="utf8").write(r.stdout + r.stderr); return [int(v) for x in re.findall(r"見た枠 (\d+) いる宇宙船 (\d+) 論理の予想と ★ 一致", r.stdout) for v in x]
 
 
 def main(mode):
@@ -78,10 +96,12 @@ def main(mode):
         if os.path.exists(f"{OUT}/kinds_long.json"):
             os.remove(f"{OUT}/kinds_long.json")                              # 前の結果が残っていると、続きから計算してしまう
         prog("銃", ["logic36_gun_boxes.py", W], ["合格 48 / 48"]); note("銃の箱が、保存した値と同じ", json.load(open(g)) == old); prog("衝突", ["logic36_kinds.py", W], ["終わり 731 合格 730"], {"KINDS_OUT": f"{OUT}/kinds_long.json"}); a, b = (json.load(open(x)) for x in ("runs/logic_3-6-5_kinds.json", f"{OUT}/kinds_long.json")); note("衝突の合否と箱が、保存した値と同じ", a["result"] == b["result"] and a["kinds"] == b["kinds"])
+        prog("消える時刻", ["logic36_kill_time.py", W], ["調べた種類 730", "★ 合格"])
         for op, n in (("+", 0), ("-", 1), ("T", 0), ("T", 1), ("T", 2)):
             prog(f"カウンター {op}{n}", ["logic36_module_proof.py", W, op, str(n)], ["★ 静かな状態に戻った", "静物 True", "位相が 48 世代ずれた静かな状態との違い 0 ★ 一致"] + (["★ 合格", "★ 同じ形に戻る"] if op == "T" else []))
             x, y = (np.unique(np.load(f"{q}/module_splash_{op}{n}.npy"), axis=0) for q in (DIR, W)); note(f"カウンター {op}{n} の乱れの場所が、保存した値と同じ", np.array_equal(x, y))
         prog("丸ごと 1+1", ["logic36_whole.py", W, LAYOUTS["addmachine_layout"], "1,1", "5", f"{OUT}/run.json"], ["★ 数 [0, 1]", "★ 数 [0, 2]"])
+        h = halt(W); note("止まった合図：はじめは 0 隻、終わりには予想どおりの枠にいる", len(h) == 4 and h[0] > 0 and h[1] == 0 and h[3] > 0)
     print("全部", "★ 合格" if all(res.values()) else "不合格あり", len(res), "項目", round(time.time() - t0), "秒", flush=True); return all(res.values())
 
 

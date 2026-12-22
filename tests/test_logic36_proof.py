@@ -20,7 +20,7 @@ def test_layout_passes(name):
 
 
 def test_broken_layouts_are_found():
-    r = VF.broken(); assert len(r) == 7 and all(r.values()), r
+    r = VF.broken(); assert len(r) == 11 and all(r.values()), r
 
 
 @pytest.mark.parametrize("start,ops", [([1, 1], ["-0", "+1"]), ([2, 0], ["-0", "+1", "-0", "+1"])])
@@ -28,6 +28,14 @@ def test_move_machine_logic(start, ops):
     """一般の配線プログラムが作った move の、論理の計算"""
     from logic36_logic import read_layout, simulate
     end, log = simulate(read_layout(VF.LAYOUTS["move_layout"]), start, 3 * len(ops)); assert end == [0, sum(start)] and [x[2] + str(x[1]) for x in log if x[2]] == ops
+
+
+def test_halt_wait():
+    """答えを読むまでに待つ時間（halt_wait）。保存してある配置では 0。カウンター 1 だけを 4 コマ遅らせると、その分だけ長くなる"""
+    from logic36_logic import halt_wait, read_layout
+    for n in ("move_layout", "double_layout", "u22_layout"):
+        assert halt_wait(read_layout(VF.LAYOUTS[n])) == 0
+    D = read_layout(VF.LAYOUTS["move_layout"]); F = 48 * D["N"]; Q, t = D["base"][1]; D["base"][1] = (Q, t + 4 * F); assert 2.5 * F < halt_wait(D) < 3.5 * F
 
 
 @pytest.mark.parametrize("seed", range(4))

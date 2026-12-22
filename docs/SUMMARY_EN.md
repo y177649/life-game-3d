@@ -8,7 +8,7 @@
 
 Hi everyone,
 
-I have been working on the 3D rule **B5/S36** (Bays notation 3,6/5, 26 neighbours). I believe any counter machine can be built in it from a **finite** pattern, which would make the rule Turing complete. The argument is partly computer-checked. So far it has only been reviewed with the help of AI (two rounds; the fixes after the second round have not been re-reviewed), not by a human expert, so please treat it as a **claim that needs checking**, not as an established result. I would be very grateful if someone could try to break it.
+I have been working on the 3D rule **B5/S36** (Bays notation 3,6/5, 26 neighbours). I believe any counter machine can be built in it from a **finite** pattern, which would make the rule Turing complete. The argument is partly computer-checked. So far it has only been reviewed with the help of AI (three rounds; the fixes after the third round have not been re-reviewed), not by a human expert, so please treat it as a **claim that needs checking**, not as an established result. I would be very grateful if someone could try to break it.
 
 **What it is built from**
 
@@ -37,6 +37,8 @@ A two-instruction machine (while A > 0: A−−, B++; then halt) was simulated g
 | by 160,800 | 0 | 2 |
 
 The halt signal was seen at generation 240,800. A second layout of the same machine, started with A = 2, B = 1 (1,724,862 cells), reached A = 0, B = 3 by generation 328,400, and its halt signal was seen at generation 413,600. The same layout, changing only the starting heights of the two blocks, also ran correctly from A = 3, B = 2 (halted with 0, 5) and from A = 0, B = 2 (halted with 0, 2). In the 3+2 run, ships were compared with the prediction of the logic 95,149 times in total, with no mismatch. To keep it small, this machine uses a special compact layout that leaves out the circuit that selects between instructions; it is not the output of the general compiler.
+
+An AI agent that was given only a data file describing the parts (`runs/logic_3-6-5_spec.json.gz`), and none of my code, wrote its own simulator and checks. It reproduced the gun, the 730 collision types and the counter operations (`search/independent`).
 
 **What I would like to know**
 
