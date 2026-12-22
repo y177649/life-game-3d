@@ -92,7 +92,7 @@
    "gunsearch_gpu.py",
    "results/autorun/gpu_{seed}",
    "--rules",
-   "3,6/5",
+   "3,6/5:1:2222222223",
    "--box",
    "40,40,64",
    "--smin",

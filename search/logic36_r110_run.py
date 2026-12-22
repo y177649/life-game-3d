@@ -31,6 +31,8 @@ def step(cur, m, hk, hc, us, nbk):
             if hk[h] == 0:
                 hk[h] = q; us[u] = h; u += 1
             hc[h] += 1 if j < 26 else 64
+        if u + 27 > M or u >= len(cur):                                     # 表が埋まりきると、空きを探す輪が終わらなくなる
+            raise MemoryError("hash table is full")
     m = 0
     for i in range(u):
         h = us[i]; c = hc[h]

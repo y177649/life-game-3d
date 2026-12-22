@@ -29,7 +29,7 @@ TAB = {canon(f): (d, i, f.min(0)) for d in DD for i, f in enumerate(SH[d].frames
 
 @nb.njit(cache=True)
 def sim(k, n, nbk, cap):
-    """n 世代。cap を超えたら空を返す"""
+    """n 世代。セルが cap を超えたら（表に入りきらないときも）空を返す"""
     M = 32767; hk = np.zeros(M + 1, np.int64); hc = np.zeros(M + 1, np.int32); us = np.empty(M + 1, np.int32)
     cur = np.empty(cap * 27 + 27, np.int64); m = len(k); cur[:m] = k
     for _ in range(n):
@@ -44,6 +44,8 @@ def sim(k, n, nbk, cap):
                 if hk[h] == 0:
                     hk[h] = q; us[u] = h; u += 1
                 hc[h] += 1 if j < 26 else 64
+            if u + 27 > M:                                                  # 表が埋まる前に、cap を超えたのと同じ扱いで打ち切る
+                return cur[:0].copy()
         m = 0
         for i in range(u):
             h = us[i]; c = hc[h]
