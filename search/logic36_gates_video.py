@@ -58,7 +58,7 @@ def adder():
     inp = dict(A1="A", A2="A", B1="B", B2="B")
     for x, v in inp.items():
         C.ships(L[x], [s for s in range(4) if IN[v][s]])
-    return C, C.start(), L, g, inp, {"桁": ("A1", 14), "和": ("H", 6)}, {"A1": (0, "桁")}
+    return C, C.start(), L, g, inp, {"桁": ("A1", 16), "和": ("H", 9)}, {"A1": (0, "桁")}
 
 
 def pos(l, t, s):
@@ -86,7 +86,7 @@ def scene(cfg, title, sub, head, step, end_sub):
             A, B = L[a], L[b]; aa, bb = [abs(x) for x in A[0]].index(1), [abs(x) for x in B[0]].index(1)
             if aa != bb and abs(A[2][3 - aa - bb] - B[2][3 - aa - bb]) < 12:
                 p = np.array(A[2], float); p[aa] = B[2][aa]; p[bb] = A[2][bb]; X.append((p, a, b, (p[aa] - A[2][aa]) * A[0][aa] / 15, (p[bb] - B[2][bb]) * B[0][bb] / 15))
-    pts = np.array([x[0] for x in X] + [pos(L[o], L[o][1] + P * k, 0) for o, k in outs.values()]); c0 = (pts.min(0) + pts.max(0)) / 2; t0 = min(L[x][1] + P * min([(ka if a == x else kb) for _, a, b, ka, kb in X if x in (a, b)]) for x in inp) - 100; t1 = max(L[o][1] + P * k for o, k in outs.values()) + GP * 3 + 60
+    pts = np.array([x[0] for x in X] + [pos(L[o], L[o][1] + P * k, 0) for o, k in outs.values()]); c0 = (pts.min(0) + pts.max(0)) / 2; t0 = int(min(L[x][1] + P * min([(ka if a == x else kb) for _, a, b, ka, kb in X if x in (a, b)]) for x in inp)) - 100; assert t0 >= 0; t1 = max(L[o][1] + P * k for o, k in outs.values()) + GP * 3 + 60
     best = None
     for az in np.arange(.25, 6.2, .35):                                     # 交点が画面でいちばん離れて見える角度
         r = np.array([-np.sin(az), np.cos(az), 0]); q = (pts - c0) @ r; u = (pts - c0) @ np.array([-.4 * np.cos(az), -.4 * np.sin(az), .92]); D = np.hypot(q[:, None] - q, u[:, None] - u) + 1e9 * np.eye(len(q)); ln = sorted(abs(np.dot(V(*L[x][0]), r)) for x in L if L[x][0][2] == 0); s = min(D.min() / 40, 1) + (ln[0] if ln else 0)
