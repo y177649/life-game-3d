@@ -5,7 +5,8 @@
  2. 列どうし：決めた衝突をする組のほかは、通り道が 3 マス以上離れているか
  3. 銃：はじめの衝突より手前に、箱がどの部品とも離れた置き場所があるか
  1b. 消す枠のずれ m が、2 本の列の時刻と合っているか。箱が、通り道の交わる所にあるか
- 1c. カウンターの列が、検査した部品とまったく同じか
+ 1c. カウンターの列と、±1 の型（空ける枠）が、検査した部品とまったく同じか
+ 1d. 置き方に書かれた衝突の場所（ka, kb）が、列の位置から決まる場所と合っているか。どの列でも、消される場所がすべて、ほかの列を消す場所より手前か
  4. 衝突の箱が、当事者でない列や、ほかの箱と離れているか。同じ列の上の衝突どうしも離れているか
 usage: python -X utf8 logic36_layout_proof.py DIR 置き方.pkl"""
 import json
@@ -73,7 +74,7 @@ def check(o, D, guns=None, log=print):
             bad.append(("箱の場所", a, b))
         E.append((a, b, lo, hi))
     if D["base"]:                                                           # カウンターの列が、検査した部品（今の module）と同じか。上の乱れが、信号線と判定の列から離れているか
-        _, inp, own, _ = module(o); part = {**inp, **own}
+        _, inp, own, pat = module(o); part = {**inp, **own}; bad += [("型", k, w) for k in D["pat"] for w in set(pat[k]) | set(D["pat"][k]) if sorted(pat[k].get(w, [])) != sorted(D["pat"][k].get(w, []))]
         for r, (Q, t) in D["base"].items():
             bad += [("部品の列", n, r) for n, (d, a, q) in part.items() if tuple(L[f"{n}.{r}"][0]) != tuple(d) or L[f"{n}.{r}"][1] != a + t or (np.asarray(L[f"{n}.{r}"][2]) != np.asarray(q) + np.array(Q)).any()]
         for lo, hi in splash(o):
@@ -87,8 +88,14 @@ def check(o, D, guns=None, log=print):
         bad += [("箱と列", e[:2], nm[j]) for j in near(e[2], e[3], LO, HI) if not own(nm[j], e)]
     for i, e in enumerate(E):
         for f in E[i + 1:]:
-            if np.maximum(f[2] - e[3], e[2] - f[3]).max() < 3 and not e[0][0] == f[0][0] == ".":
+            if np.maximum(f[2] - e[3], e[2] - f[3]).max() < 3 and not (e[0][0] == "." and e[0] == f[0]):      # 同じカウンターの中の箱どうしは、部品の計算で一緒に確かめてある
                 bad.append(("箱と箱", e[:2], f[:2]))
+    at = lambda l, x: (x[R.ax(l[0])] - l[2][R.ax(l[0])]) * int(np.sum(l[0])) / 15; ph, pk = {}, {}      # 1d. 列 l の上の、点 x の場所（15 マス単位）
+    for a, ka, b, kb, m in kill:
+        xa, xb = at(L[a], L[b][2]), at(L[b], L[a][2]); pk.setdefault(a, []).append(xa); ph.setdefault(b, []).append(xb)
+        if max(abs(xa - ka), abs(xb - kb)) > 3:
+            bad.append(("衝突の場所", a, b, ka, round(xa, 1), kb, round(xb, 1)))
+    bad += [("順番", n, max(ph[n]), min(pk[n])) for n in pk if n in ph and max(ph[n]) >= min(pk[n])]
     G = {}
     for n in nm:                                                            # 3. 銃：芯の箱は、置いた点から進む向きに -51〜22、横に -2〜7（logic36_gun_boxes.py）。向きによる裏返しも含むよう、-72〜34、±12 で調べる
         if inner(n):

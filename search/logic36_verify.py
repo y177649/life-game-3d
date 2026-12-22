@@ -40,7 +40,17 @@ def broken(o=DIR):
     def slot(E):
         a, ka, b, kb, m = E["kill"][5]; E["kill"][5] = (a, ka, b, kb, m + 1)
     relay = [n for n in D["L"] if n[0] == "r"][3]
-    for nm, f in (("消す枠を 1 つ変える", slot), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
+    def pattern(E):
+        E["pat"]["+"]["W0"] = [x + 3 for x in E["pat"]["+"]["W0"]]
+
+    def place(E):
+        E["kill"][5] = (*E["kill"][5][:1], E["kill"][5][1] + 30, *E["kill"][5][2:])
+
+    def twin(E):                                                            # カウンター 1 個を、もう 1 個のすぐ近くへ動かす
+        (q0, t0), (q1, t1) = (E["base"][r] for r in (0, 1)); dq = np.array(q0) + [0, 0, 40] - np.array(q1); E["base"][1] = ((np.array(q1) + dq).tolist(), t1)
+        for n in [n for n in E["L"] if n.endswith(".1")]:
+            moved(E, n, 0, dq)
+    for nm, f in (("消す枠を 1 つ変える", slot), ("型を 3 枠ずらす", pattern), ("衝突の場所の書きまちがい", place), ("カウンターどうしが近い", twin), ("前のゼロ判定の列（RESEARCH_LOG 53 節）", lambda E: moved(E, "T.0", 0, [0, -8, 1])), ("中継を 1 世代ずらす", lambda E: moved(E, relay, 1, [0, 0, 0])), ("列を 3 マスずらす", lambda E: moved(E, "S1", 0, [3, 3, 3]))):
         E = copy.deepcopy(D); f(E); r[nm] = {x[0] for x in check(o, E)[0]}
     return r
 
@@ -64,10 +74,13 @@ def main(mode):
     prog("配線の補題", ["logic36_reach.py", DIR, ok], ["★ 補題の検査に合格"]); prog("数が大きいとき", ["logic36_flight.py", DIR], ["★ 合格"])
     prog("別の書き方の計算", ["logic36_independent.py"], ["★ 合格 -1（機械で使う形）"])
     if mode == "long":
-        W = f"{OUT}/parts"; shutil.copytree(DIR, W, dirs_exist_ok=True)
-        prog("銃", ["logic36_gun_boxes.py", W], ["合格 48 / 48"]); prog("衝突", ["logic36_kinds.py", W], ["終わり 731 合格 730"], {"KINDS_OUT": f"{OUT}/kinds.json"})
+        W = f"{OUT}/parts"; shutil.copytree(DIR, W, dirs_exist_ok=True); g = "runs/logic_3-6-5_gun_boxes.json"; old = json.load(open(g))
+        if os.path.exists(f"{OUT}/kinds_long.json"):
+            os.remove(f"{OUT}/kinds_long.json")                              # 前の結果が残っていると、続きから計算してしまう
+        prog("銃", ["logic36_gun_boxes.py", W], ["合格 48 / 48"]); note("銃の箱が、保存した値と同じ", json.load(open(g)) == old); prog("衝突", ["logic36_kinds.py", W], ["終わり 731 合格 730"], {"KINDS_OUT": f"{OUT}/kinds_long.json"}); a, b = (json.load(open(x)) for x in ("runs/logic_3-6-5_kinds.json", f"{OUT}/kinds_long.json")); note("衝突の合否と箱が、保存した値と同じ", a["result"] == b["result"] and a["kinds"] == b["kinds"])
         for op, n in (("+", 0), ("-", 1), ("T", 0), ("T", 1), ("T", 2)):
-            prog(f"カウンター {op}{n}", ["logic36_module_proof.py", W, op, str(n)], ["★ 静かな状態に戻った", "静物 True"] + (["★ 合格", "★ 同じ形に戻る"] if op == "T" else []))
+            prog(f"カウンター {op}{n}", ["logic36_module_proof.py", W, op, str(n)], ["★ 静かな状態に戻った", "静物 True", "位相が 48 世代ずれた静かな状態との違い 0 ★ 一致"] + (["★ 合格", "★ 同じ形に戻る"] if op == "T" else []))
+            x, y = (np.unique(np.load(f"{q}/module_splash_{op}{n}.npy"), axis=0) for q in (DIR, W)); note(f"カウンター {op}{n} の乱れの場所が、保存した値と同じ", np.array_equal(x, y))
         prog("丸ごと 1+1", ["logic36_whole.py", W, LAYOUTS["addmachine_layout"], "1,1", "5", f"{OUT}/run.json"], ["★ 数 [0, 1]", "★ 数 [0, 2]"])
     print("全部", "★ 合格" if all(res.values()) else "不合格あり", len(res), "項目", round(time.time() - t0), "秒", flush=True); return all(res.values())
 
