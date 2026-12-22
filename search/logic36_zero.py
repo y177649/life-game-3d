@@ -24,7 +24,7 @@ def tests():
 
 def simulate(o, rec, it, n0, ops):
     """戻り値：コマごとの (数, 通り抜けた判定の宇宙船の数, 数・まわりが正しいか)"""
-    D, lib = M.setup(o); L = M.load(D, lib, json.load(open("runs/logic_3-6-5_module3.json"))[rec]); low = min(L.k.values()); G = M.far_gates(L, np.random.default_rng(0), (low - 4, low - 7))
+    D, lib = M.setup(o); L = M.load(D, lib, json.load(open("runs/logic_3-6-5_module3.json"))[rec]); low = min(L.k.values()); G = M.module_gates()
     K, S, T0, _ = M.real(L, ops, N, GAP, -75, {h: 12 for h in L.X}, G); B = np.array(D[0]["block"], np.int64); d, q = tests()[it]; q = q + B.min(0); i = [abs(x) for x in d].index(1)
     q = q - 120 * V(*d); go = lambda f, s: 48 * (N * f + TS + s)              # 盤面に入れるのは、線から約 165 マス手前
     S += [(d, go(f, s), q, go(f, s)) for f in range(len(ops)) for s in range(NT)]; S.sort(key=lambda x: x[3]); e = np.concatenate(K + [B + [0, 0, 15 * n0]]); T, n, out, first = T0, n0, [], True

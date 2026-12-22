@@ -212,6 +212,11 @@ def far_gates(L, rng, k):
     return G
 
 
+def module_gates(path="runs/logic_3-6-5_module_gates.json"):
+    """カウンターの部品で使う門の列 2 本。使い終わった信号線 W1・W2 とまじわる所も、検査に合格した種類の衝突になるように選んだもの（前の宇宙船の影響が残らない。RESEARCH_LOG 52 節）"""
+    g = json.load(open(path)); return [(tuple(g[k][0]), g[k][1], np.array(g[k][2], np.int64)) for k in ("A0", "A1")]
+
+
 def real(L, ops, N, gap, kb, jg, G, J=(6, 6, 9)):
     """線の銃 2 台とずらす列の銃 9 台が本物の盤面。信号線 3 本と門の列 2 本の宇宙船だけを、決まった枠に置く。
     kb：線 1 の銃の高さ（線 0 の銃が KA のとき）、jg[(l, 級)]：ずらす列の銃を線から何 15 マス離すか、G：門の列。戻り値：最初のセル、あとから入れる宇宙船、始まりと終わりの時刻"""

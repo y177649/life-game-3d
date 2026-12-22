@@ -41,7 +41,7 @@ MACHINES["u22"] = _u22()
 def module(o, rec=1, it=0):
     """カウンター 1 個の列。戻り値：L、入り口 {名前: 列}、銃だけの列、操作ごとの空ける枠 {操作: {名前: 枠の一覧}}"""
     D, lib = M.setup(o); L = M.load(D, lib, json.load(open("runs/logic_3-6-5_module3.json"))[rec]); low = min(L.k.values()); B = np.array(D[0]["block"], np.int64)
-    G = M.far_gates(L, np.random.default_rng(0), (low - 4, low - 7)); d, q = tests()[it]; inp = {"T": (d, 0, q + B.min(0)), "A0": G[0], "A1": G[1]}
+    G = M.module_gates(); d, q = tests()[it]; inp = {"T": (d, 0, q + B.min(0)), "A0": G[0], "A1": G[1]}
     for g, j in zip(range(3), (6, 6, 9)):
         t, q = M.out_wire(L, g, j); inp[f"W{g}"] = (M.NZ, int(t), q)
     own = {f"L{l}": (M.Z, int(L.lane[l][0]), L.lane[l][1]) for l in (0, 1)}; own.update({f"K{l}_{v}": (d, int(t), q) for (l, v), (d, t, q) in L.X.items()}); pat = {}

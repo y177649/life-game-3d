@@ -40,7 +40,7 @@ def main(o, op, n0, rec=1, it=0):
         for s in range((T0 - t) // GP - 80, LATE + 340):
             if (nm == "T" and (f or not LATE <= s < LATE + 12)) or (nm != "T" and s in gap):
                 continue
-            S.append((d, t + GP * s, q, int(t + GP * s - far / .75)))        # 入り口の列の、部品の手前から入れる
+            S.append((d, t + GP * s, q, int(np.floor(t + GP * s - far / .75))))        # 入り口の列の、部品の手前から入れる
     end = last + (3600 if f else 1500) + 20 * n0; quiet = first - 8 - (first - 8 - end) % (2 * GP); before = None      # quiet：違う枠が 1 つも入っていない最後の時刻（終わりと同じ位相）
     # 信号線は下へ約 2200 マス進むので、±1 では最後のすき間が抜けるまで約 3300 世代かかる
     S.sort(key=lambda x: x[3]); e = np.concatenate(K + [B + [0, 0, 15 * n0]]); T, i = T0, 0; box = []; sp = np.zeros(0, np.int64); ref = None; bad = 0

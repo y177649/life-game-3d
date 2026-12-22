@@ -33,7 +33,7 @@ def near(lo, hi, LO, HI):
 def splash(o):
     """カウンターの乱れの箱（部品の座標）。module_proof が記録した場所を、3 マス以内でつながる塊に分けて箱にする。静物は上へ限りなく動くので、上は無限とみなす"""
     from scipy import ndimage
-    c = np.unique(np.concatenate([np.load(os.path.join(o, f"module_splash_{x}.npy")) for x in ("+0", "-1", "T0", "T1", "+0b", "-1b", "T0b", "T1b")]), axis=0); B = []
+    c = np.unique(np.concatenate([np.load(os.path.join(o, f"module_splash_{x}.npy")) for x in ("+0", "-1", "T0", "T1")]), axis=0); B = []
     m = c.min(0); g = np.zeros(np.ptp(c, axis=0) + 1, bool); g[tuple((c - m).T)] = True; lab, n = ndimage.label(ndimage.binary_dilation(g, np.ones((3, 3, 3)), iterations=1), np.ones((3, 3, 3)))
     ii = lab[tuple((c - m).T)]
     for i in range(1, n + 1):
@@ -77,7 +77,7 @@ def check(o, D, guns=None, log=print):
     for n in nm:                                                            # 3. 銃：芯の箱は、置いた点から進む向きに -51〜22、横に -2〜7（logic36_gun_boxes.py）。向きによる裏返しも含むよう、-72〜34、±12 で調べる
         if inner(n):
             continue
-        d, t, q = L[n]; i = R.ax(d); k0 = min([k for a, ka, b, kb, m in kill for k in ([ka] if a == n else []) + ([kb] if b == n else [])]); lim = D.get("top", {}).get(n, k0) - 4
+        d, t, q = L[n]; i = R.ax(d); k0 = min([k for a, ka, b, kb, m in kill for k in ([ka] if a == n else []) + ([kb] if b == n else [])] or [-20]); lim = D.get("top", {}).get(n, k0) - 4
         for g in range(lim, lim - 400, -1):
             c = np.asarray(q) + 15 * g * V(*d); e = c - 60 * V(*d); c = c + 22 * V(*d); lo, hi = np.minimum(c, e) - 12, np.maximum(c, e) + 12
             if any(nm[j] != n for j in near(lo, hi, LO, HI)) or any(np.maximum(lo - x[3], x[2] - hi).max() < 3 for x in E) or any(np.maximum(lo - x[1], x[0] - hi).max() < 3 for x in G.values()):
