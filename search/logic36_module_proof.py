@@ -15,6 +15,7 @@ import logic36_r110 as R
 from logic36 import GP, P
 from logic36_circuit import SH, V
 from logic36_compile import module
+from logic36_kinds import wait_ac
 
 REG = 330                                                                   # 部品のまわり。これより外へ出た宇宙船は、列の通り道の中にあることを確かめてから除く
 
@@ -41,7 +42,6 @@ def main(o, op, n0, rec=1, it=0):
         for a, q in zip(ax, Q):
             u = np.delete(c - q, a, 1); m &= ((u < -2) | (u > 7)).any(1)
         return m
-    warm = T0 + 3600 if f else -1200; hits = {}                              # ここまでは立ち上がり（計算を始めた影響）
     while T < end:
         add = []
         while i < len(S) and S[i][3] <= T:
@@ -54,7 +54,7 @@ def main(o, op, n0, rec=1, it=0):
         if len(c):
             sp = np.unique(np.concatenate([sp, ((c[:, 0] + 1024) << 32) | ((c[:, 1] + 1024) << 20) | (c[:, 2] + 8192)]))
         if T % 40 == 0:
-            e = M2.far_drop(e, zlo, REG)
+            e = M2.far_drop(e, zlo, REG); wait_ac()                          # 電源が外れている間は待つ
         if T % 1000 == 0:
             print(op, n0, "時刻", T, "/", end, "セル", len(e), "乱れの場所", len(sp), round(time.time() - t0), flush=True)
     c = np.stack([(sp >> 32) - 1024, ((sp >> 20) & 4095) - 1024, (sp & ((1 << 20) - 1)) - 8192], 1); np.save(os.path.join(o, f"module_splash_{op}{n0}.npy"), c)
