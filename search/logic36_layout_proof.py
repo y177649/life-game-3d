@@ -33,7 +33,7 @@ def near(lo, hi, LO, HI):
 def splash(o):
     """カウンターの乱れの箱（部品の座標）。module_proof が記録した場所を、3 マス以内でつながる塊に分けて箱にする。静物は上へ限りなく動くので、上は無限とみなす"""
     from scipy import ndimage
-    c = np.unique(np.concatenate([np.load(os.path.join(o, f"module_splash_{x}.npy")) for x in ("+0", "-1", "T0", "T1")]), axis=0); B = []
+    c = np.unique(np.concatenate([np.load(os.path.join(o, f"module_splash_{x}.npy")) for x in ("+0", "-1", "T0", "T1", "+0b", "-1b", "T0b", "T1b")]), axis=0); B = []
     m = c.min(0); g = np.zeros(np.ptp(c, axis=0) + 1, bool); g[tuple((c - m).T)] = True; lab, n = ndimage.label(ndimage.binary_dilation(g, np.ones((3, 3, 3)), iterations=1), np.ones((3, 3, 3)))
     ii = lab[tuple((c - m).T)]
     for i in range(1, n + 1):

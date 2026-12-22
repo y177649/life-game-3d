@@ -18,7 +18,8 @@ from logic36_circuit import SH, V
 from logic36_compile import module
 from logic36_kinds import wait_ac
 
-LATE = 90                                                                   # 操作を始める枠。それまでに静かな状態ができあがる
+LATE = int(os.environ.get("LATE", 90))                                                                   # 操作を始める枠。それまでに静かな状態ができあがる
+TAG = "" if LATE % 2 == 0 else "b"
 REG = 330                                                                   # 部品のまわり。これより外へ出た宇宙船は、列の通り道の中にあることを確かめてから除く
 
 
@@ -62,13 +63,16 @@ def main(o, op, n0, rec=1, it=0):
             sp = np.unique(np.concatenate([sp, ((c[:, 0] + 1024) << 32) | ((c[:, 1] + 1024) << 20) | (c[:, 2] + 8192)]))
         if T % 40 == 0:
             e = M2.far_drop(e, zlo, REG); wait_ac()                          # 電源が外れている間は待つ
+        if T == quiet - GP:
+            before2 = e.copy()                                              # 静かな状態の、もう 1 つの位相（48 世代ずれ）
         if T == quiet:
             before = e.copy()
         if T % 1000 == 0:
             print(op, n0, "時刻", T, "/", end, "セル", len(e), "乱れの場所", len(sp), round(time.time() - t0), flush=True)
-    c = np.stack([(sp >> 32) - 1024, ((sp >> 20) & 4095) - 1024, (sp & ((1 << 20) - 1)) - 8192], 1); np.save(os.path.join(o, f"module_splash_{op}{n0}.npy"), c)
-    np.save(os.path.join(o, f"module_end_{op}{n0}.npy"), e); cut = lambda x: x[(np.abs(x[:, :2]) < 290).all(1) & (x[:, 2] > zlo + 60)]; st = lambda x, n: set(map(tuple, cut(x).tolist())) - set(map(tuple, (B + [0, 0, 15 * n]).tolist()))
+    c = np.stack([(sp >> 32) - 1024, ((sp >> 20) & 4095) - 1024, (sp & ((1 << 20) - 1)) - 8192], 1); np.save(os.path.join(o, f"module_splash_{op}{n0}{TAG}.npy"), c)
+    np.save(os.path.join(o, f"module_end_{op}{n0}{TAG}.npy"), e); cut = lambda x: x[(np.abs(x[:, :2]) < 290).all(1) & (x[:, 2] > zlo + 60)]; st = lambda x, n: set(map(tuple, cut(x).tolist())) - set(map(tuple, (B + [0, 0, 15 * n]).tolist()))
     assert st(before, n0) | set(map(tuple, (B + [0, 0, 15 * n0]).tolist())) == set(map(tuple, cut(before).tolist())), "操作の前に静物がない"
+    d2 = len(st(before2, n0) ^ st(e, n0 + f)); print("位相が 48 世代ずれた静かな状態との違い", d2, "★ 一致" if not d2 else "", "2 つの位相の違い", len(st(before, n0) ^ st(before2, n0)))
     df = np.array(sorted(st(before, n0) ^ st(e, n0 + f))); print("静かな時刻", quiet, "終わり", end, "静物のほかの違い", len(df), "★ 静かな状態に戻った" if not len(df) else (df.min(0).tolist(), df.max(0).tolist()))
     print(op, n0, "終わり", len(e), "世代", T - T0, "静物", M2.same(e[(np.abs(e[:, :2] - [0, 5]).max(1) < 45) & (e[:, 2] > -100)], B + [0, 0, 15 * (n0 + f)]), round(time.time() - t0), "秒", flush=True)
 
