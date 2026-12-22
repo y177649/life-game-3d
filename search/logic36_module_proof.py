@@ -1,5 +1,6 @@
 """3,6/5：カウンターの部品 1 個（銃 11 台と入り口 6 本）を、静かな状態 → 操作 → 静かな状態 で動かし、毎世代、
 どのセルも「列の通り道」か「乱れの箱」の中にあることと、終わりの形が、静物の位置のほかは始めと同じであることを確かめる。
+比べる 2 つの時刻は 96 世代の倍数だけ離す（使い終わった信号線と門の列が下で交わる所だけ、周期が 96）。1 コマの枠の数 N は偶数なので、どの操作も同じ位相で始まる。
 静かな状態：信号線と門の列には全部の枠に宇宙船があり、0 の判定の列には 1 隻もない。
 usage: python -X utf8 logic36_module_proof.py DIR 操作(+,-,T) はじめの数"""
 import json
@@ -35,11 +36,12 @@ def main(o, op, n0, rec=1, it=0):
         g = gap if nm != "T" else set() if f else set(range(LATE, LATE + 12))
         if g:                                                               # この入り口で、静かな状態と違う枠が入る時刻の初めと終わり
             first = min(first, int(t + GP * min(g) - far / .75)); last = max(last, int(t + GP * max(g)))
-        for s in range((T0 - t) // GP - 80, LATE + 260):
+        for s in range((T0 - t) // GP - 80, LATE + 340):
             if (nm == "T" and (f or not LATE <= s < LATE + 12)) or (nm != "T" and s in gap):
                 continue
             S.append((d, t + GP * s, q, int(t + GP * s - far / .75)))        # 入り口の列の、部品の手前から入れる
-    end = last + 1500 + 20 * n0; quiet = first - 8 - (first - 8 - end) % GP; before = None      # quiet：違う枠が 1 つも入っていない最後の時刻（終わりと同じ位相）
+    end = last + (3600 if f else 1500) + 20 * n0; quiet = first - 8 - (first - 8 - end) % (2 * GP); before = None      # quiet：違う枠が 1 つも入っていない最後の時刻（終わりと同じ位相）
+    # 信号線は下へ約 2200 マス進むので、±1 では最後のすき間が抜けるまで約 3300 世代かかる
     S.sort(key=lambda x: x[3]); e = np.concatenate(K + [B + [0, 0, 15 * n0]]); T, i = T0, 0; box = []; sp = np.zeros(0, np.int64); ref = None; bad = 0
     ax = np.array([R.ax(l[0]) for l in lines.values()]); Q = np.array([l[2] for l in lines.values()])
     def off(c):                                                             # どの列の通り道（基準位置から -2〜+7）にも入らないセル

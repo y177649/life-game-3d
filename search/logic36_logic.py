@@ -2,6 +2,8 @@
 衝突は「消す側の宇宙船があれば、消される側の同じ番号の宇宙船が消える。消す側は残る」。時刻の順に 1 つずつ処理する。
 カウンター：入り口 5 本の空きの枠が、+1 か -1 の型とぴったり同じか、空きがないかのどちらかだけを許す。0 の判定の宇宙船は、数 0 なら消える。
 usage: python -X utf8 logic36_logic.py 置き方.pkl はじめの数,… コマの数"""
+import gzip
+import json
 import pickle
 import sys
 
@@ -30,6 +32,13 @@ def go(ev, alive, lo, cnt, tline, hit):
                 alive[tline[b], s - lo] = False
 
 
+def read_layout(p):
+    """置き方を読む：logic36_compile.py の .pkl か、runs/ に保存した .json.gz"""
+    if p.endswith(".pkl"):
+        return pickle.load(open(p, "rb"))
+    D = json.load(gzip.open(p)); D["L"] = {k: (tuple(l[0]), l[1], np.array(l[2])) for k, l in D["L"].items()}; D["kill"] = [tuple(x) for x in D["kill"]]; D["base"] = {int(k): v for k, v in D["base"].items()}; D["prog"] = [tuple(i) for i in D["prog"]]; return D
+
+
 def phases(D):
     """計算する枠（コマの中の番号 φ）。どの衝突も枠を N の倍数しかずらさないので、φ の違う枠どうしは、カウンターを通してしか関わらない。
     型に出てくる φ と、出てこない φ の代表（コマの初め・終わり・±1 の前後）だけでよい"""
@@ -43,7 +52,7 @@ def simulate(D, start, F):
     for n in nm:                                                            # 型の輪は、前からずっと型を持っている（1 周目だけ直接入れる）
         if n[0] == "R" and n[1] != "'":
             alive[ix[n], :N] = np.isin(PH, np.array(D["pat"][n[-1]][n[1:-1]]) + OPW)
-    alive[ix["U0"], (S >= 0) & (S < N)] = False                              # はじめの状態：0 番の命令、コマ 0
+    alive[ix["START"], (S < 0) | (S >= N)] = False                           # 始めの合図は、コマ 0 の N 隻だけ。これが U0 を消して 0 番の命令を始める
     E = []
     for a, ka, b, kb, m in D["kill"]:
         t = L[b][1] + GP * real(S) + P * kb; E.append(np.c_[t, np.full(len(S), ix[a]), np.full(len(S), ix[b]), S, np.full(len(S), m // N0 * N)])
@@ -125,6 +134,7 @@ def design(D):
         for l in INS_:
             if pat[s][l]:
                 add(f"R'{l}{s}", f"R{l}{s}"); add(f"R{l}{s}", f"R'{l}{s}", 1); add(f"D{l}{s}", f"R'{l}{s}"); add(f"D{l}{s}", f"NOP{s}"); add(f"NC{l}", f"D{l}{s}")
+    add("U0", "START")
     for j, i in enumerate(prog):
         add(f"S{j}", f"U{j}"); r = i[1]
         if i[0] == "inc":
@@ -150,7 +160,7 @@ def trace_of(log):
 
 
 if __name__ == "__main__":
-    D = pickle.load(open(sys.argv[1], "rb")); st = [int(x) for x in sys.argv[2].split(",")]; c, log = simulate(D, st, int(sys.argv[3]))
+    D = read_layout(sys.argv[1]); st = [int(x) for x in sys.argv[2].split(",")]; c, log = simulate(D, st, int(sys.argv[3]))
     for x in log:
         if x[2] or x[4] or x[5]:
             print("コマ", x[0], "カウンター", x[1], "操作", x[2] or "なし", "数", x[3], "状態", x[4], "途中の状態" if x[5] else "", x[5] or "")

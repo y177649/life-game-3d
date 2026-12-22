@@ -182,6 +182,7 @@ STAGE = {"U": 0, "NOP": 1, "R": 2, "NC": 3, "NSEL": 4, "V": 6, "Z": 6}      # �
 
 def compile_(o, prog, N, seed, span=1500):
     rng = np.random.default_rng(seed); net = Net(N, rng); L, inp, own, pat = module(o); only_checked(); regs = sorted({i[1] for i in prog}); ins = ["A0", "A1", "W0", "W1", "W2"]
+    assert N % 2 == 0                                                       # logic36_module_proof.py：静かな状態の周期は 96 世代
     net.pat, net.regs, net.prog, net.base = pat, regs, prog, {}; net.cache = net.arrays()
     for r in regs:                                                          # カウンターの部品（中の間隔は、部品ごとの計算で確かめてある）
         for _ in range(1000):
@@ -200,6 +201,7 @@ def compile_(o, prog, N, seed, span=1500):
                 net.put(nm, l, 0); return
     for j in range(len(prog)):
         new_gun(f"U{j}", "U"); net.gate(f"S{j}", f"U{j}")
+    net.under("START", "U0")                                                # 始めの合図：コマ 0 の N 隻だけが並ぶ、銃のない列
     todo = []
     for r in regs:                                                          # 引き込み口：入り口の列を消す列 I と、それを消す列 J（値は J と同じ）
         net.under(f"NT{r}", f"T.{r}"); net.gate(f"NQ{r}", f"T.{r}", (25, 150))

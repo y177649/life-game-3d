@@ -23,4 +23,10 @@ if __name__ == "__main__":
             if f < 0 and k == 0:
                 continue
             e = np.concatenate([fleet(t0), B + [0, 0, 15 * k]]); e = M2.run(e, int(max(s * GP + q[0] - q[1][2] * 4 / 3 for q, s in on)) - t0 + 20 * k + 300, 200000); r = M2.same(e, B + [0, 0, 15 * (k + f)]); allok &= bool(r); print("  数", k, "→", k + f, "終わりのセル", len(e), r, flush=True)
+    d, t, q = inp["T"]                                                      # 判定の宇宙船が何隻続いても同じか：1 隻ごとに、48 世代前とまったく同じ形に戻る
+    for k in (0, 1):
+        e = B + [0, 0, 15 * k]; T = t - 160; old = None; same = 0
+        for s in range(16):                                               # 遠くへ抜けた宇宙船は、宇宙船どうしのすき間（193）で切って除く
+            e = np.concatenate([e, SH[d].at(-160) + q]); e = M2.run(e, GP, 200000); e = e[(e - q) @ np.array(d) < 193]; c = srt(e); same = same + 1 if old is not None and np.array_equal(c, old) else 0; old = c
+        ok = same >= 3; allok &= ok; print("判定の列 数", k, "48 世代ごとに同じ形", ok, "続いた回数", same, flush=True)
     print("★ 合格" if allok else "不合格")

@@ -8,7 +8,6 @@
 usage: python -X utf8 logic36_layout_proof.py DIR 置き方.pkl"""
 import json
 import os
-import pickle
 import sys
 
 import numpy as np
@@ -17,6 +16,7 @@ import logic36_kinds as K
 import logic36_r110 as R
 import logic36_r110_proof as PF
 from logic36_circuit import GP, OR, P, V, orient_off
+from logic36_logic import read_layout
 
 INF = 10**8; WA, WB = PF.WA, PF.WB
 
@@ -89,6 +89,6 @@ def check(o, D, guns=None, log=print):
 
 
 if __name__ == "__main__":
-    o = sys.argv[1]; D = pickle.load(open(sys.argv[2], "rb")); bad, s, g = check(o, D); print("★ 合格" if not bad else f"不合格 {len(bad)}", s)
+    o = sys.argv[1]; D = read_layout(sys.argv[2]); bad, s, g = check(o, D); print("★ 合格" if not bad else f"不合格 {len(bad)}", s)
     import collections
     print(collections.Counter(b[0] for b in bad)); print(bad[:12])
