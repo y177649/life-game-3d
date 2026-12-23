@@ -26,6 +26,21 @@ from logic36_module import run
 K, FAR = 12, 10**15
 
 
+class Gone:
+    """prune で捨てた記録の印。値を見ようとしたら、必ず止まる（黙って 0 や 1 とみなさない）"""
+
+    def stop(self, *_):
+        raise LookupError("捨てた記録が必要になった（prune の far を大きくしてやり直す）")
+    __bool__ = __int__ = __index__ = __eq__ = __ne__ = stop
+    __hash__ = None
+
+    def __reduce__(self):
+        return "GONE"
+
+
+GONE = Gone()
+
+
 @nb.njit(cache=True)
 def within(a, c, d, r):
     """セル a と、d だけずらしたセル c の、いちばん近い距離（座標の差の最大）が r 以下か"""
@@ -537,6 +552,18 @@ class Events:
                 until = t; break
         self.done = until
 
+    def prune(self, far=50000):
+        """もう使わない記録を捨てる。区間 [a, b) の中で時刻 done の先に要るのは、頭 a に着いた時刻が done - (b - a) - K より後の記録と、その 1 つ前だけ。
+        最後の点の先（どこまでも飛ぶ所）では、頭から far 歩の先までを残す。捨てた所には GONE を置くので、あとで必要になれば止まる。run のあいだに呼ぶ。捨てた数を返す"""
+        n = 0
+        for l in self.lines if self.t > 4 * K else ():
+            for a, (h, v) in l.seg.items():
+                if len(h) > 32:
+                    q = bisect.bisect_left(l.slow, a); u = bisect.bisect_right(h, self.t - (l.slow[q] - a if q < len(l.slow) else far) - 4 * K) - 1
+                    if u > 1:                                               # u 番の記録は残す（それより後の時刻の値を決めている）
+                        h[:u] = [-FAR]; v[:u] = [GONE]; n += u - 1
+        return n
+
     def seen_at(self, ph):
         """形 watch の塊がいる点（時刻の余り ph）"""
         return [x for (p, i, q), x in self.fkey.items() if i == self.watch and p == ph and self.cur[x]]
@@ -576,7 +603,11 @@ class Events:
             for a, (h, v) in l.seg.items():
                 q = bisect.bisect_left(l.slow, a); b = l.slow[q] if q < len(l.slow) else FAR
                 for u in range(len(h)):
-                    if v[u]:                                                # 頭に着いた時刻が [h[u], h[u+1]) の宇宙船は、今 a + t - 時刻 にいる
+                    if v[u] is GONE:                                        # 捨てた記録。求める範囲にかかっていなければ、見なくてよい
+                        x, y = min(b - 1, j1), max(a + t - h[u + 1], a - 1, j0 - 1); x -= (l.ph + x - ph) % K
+                        if x > y:
+                            GONE.stop()
+                    elif v[u]:                                                # 頭に着いた時刻が [h[u], h[u+1]) の宇宙船は、今 a + t - 時刻 にいる
                         x, y = a + t - h[u], a + t - h[u + 1] if u + 1 < len(h) else a - 1; x, y = min(x, b - 1, j1), max(y, a - 1, j0 - 1); x -= (l.ph + x - ph) % K
                         if x > y:
                             J.append(np.arange(x, y, -K))
