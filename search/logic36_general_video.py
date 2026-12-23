@@ -252,20 +252,30 @@ def shot_u22(g, az, only=None, note=None, zoom=1.):
 CUBE = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]) - .5; BL = np.array([[0, 0, 1], [1, 0, 1], [0, 1, 0], [1, 1, 0]])
 
 
-def close(i, r, up, k, tot):
+def around(g, r):
+    """カウンター r の静物のまわりのセル（記録）"""
+    c = np.load(f"{R_.p}/c_{g:09d}.npy").astype(int); c = c[c[:, 0] == r][:, 1:]; return c[(c[:, 2] > -44) & (np.abs(c[:, :2]) < 24).all(1)]
+
+
+def event(v, r):
+    """宇宙船が来てから、静物が動き終わるまでの前後だけを、コマごとの世代の一覧にする。返り値：(一覧, 動き終わった世代)"""
+    n = [len(around(g, r)) for g in v]; a = [i for i in range(1, len(v)) if n[i] != 4 or n[i - 1] != 4]; i, j = max(0, a[0] - 10), min(len(v), a[-1] + 2); w = v[i:j]; k = 2 if len(w) < 130 else 1; w = [g for g in w[::max(1, len(w) // 260)] for _ in range(k)]; return w + [v[j - 1]] * 36, v[min(a[-1], len(v) - 1)]
+
+
+def close(i, r, up, done):
     """静物のまわり（記録のセル）"""
-    c = np.load(f"{R_.p}/c_{i:09d}.npy").astype(int); c = c[c[:, 0] == r][:, 1:]; c = c[(c[:, 2] > -44) & (np.abs(c[:, :2]) < 24).all(1)]; still = np.zeros(len(c), bool); code = lambda x: x @ [1, 200, 40000]
+    now = next(c for t, c in R_.m["counts"] if t >= done)[r]; now = now if i >= done else now - 1 if up else now + 1; c = around(i, r); still = np.zeros(len(c), bool); code = lambda x: x @ [1, 200, 40000]
     for v in range(4):
         m = np.isin(code(c), code(BL + [0, 0, 15 * v])); z = (np.abs(c[:, :2]) <= 4).all(1) & (np.abs(c[:, 2] - 15 * v) <= 4); still |= m if m.sum() == 4 == z.sum() else False
-    im = Image.fromarray(np.broadcast_to(BG, (H, W, 3)).astype(np.uint8)); d = ImageDraw.Draw(im); az, el, sc = .5, .2, 13.; ca, sa, ce, se = np.cos(az), np.sin(az), np.cos(el), np.sin(el); right, uu, to = np.array([-sa, ca, 0]), np.array([-se * ca, -se * sa, ce]), np.array([ce * ca, ce * sa, se]); mid = np.array([1, 1, 8.]); pr = lambda p: np.stack([820 + (p - mid) @ right * sc, 560 - (p - mid) @ uu * sc], -1)
-    for v in range(4):
-        x, y = pr(np.array([1, 1, 15. * v + .5])); on = v == R_.num(i)[r]; d.line([x - 150, y, x + 150, y], fill=(52, 62, 88), width=2); text(d, x + 190, y, str(v), 40, GOLD if on else DIM, "mm", "Bold")
+    im = Image.fromarray(np.broadcast_to(BG, (H, W, 3)).astype(np.uint8)); d = ImageDraw.Draw(im); az, el, sc = .5, .2, 13.5; ca, sa, ce, se = np.cos(az), np.sin(az), np.cos(el), np.sin(el); right, uu, to = np.array([-sa, ca, 0]), np.array([-se * ca, -se * sa, ce]), np.array([ce * ca, ce * sa, se]); mid = np.array([1, 1, 4.]); pr = lambda p: np.stack([700 + (p - mid) @ right * sc, 560 - (p - mid) @ uu * sc], -1)
+    for v in range(3):
+        x, y = pr(np.array([1, 1, 15. * v + .5])); on = v == now; d.line([x - 150, y, x + 150, y], fill=(52, 62, 88), width=2); text(d, x + 190, y, str(v), 40, GOLD if on else DIM, "mm", "Bold")
     F = [((4, 5, 6, 7), 1.), ((1, 2, 6, 5), .72), ((2, 3, 7, 6), .55)]      # 見える 3 面：上、+x、+y
     for n in np.argsort(c @ to):
         col = np.array(GOLD if still[n] else (110, 185, 255), float)
         for f, s in F:
             q = pr(CUBE[list(f)] + c[n]); d.polygon([tuple(v) for v in q], fill=tuple(int(v * s) for v in col), outline=tuple(int(v * s * .55) for v in col))
-    text(d, 56, 58, f"カウンター {NAME[r]} を {'＋1' if up else '−1'} する所を、近くで見る", 40, w="Bold"); text(d, 56, 108, "黄色の 4 つのセルの高さが、数を表す。下から来る宇宙船（青）が当たって、1 目盛り" + ("上げる" if up else "下げる"), 23, SUB); text(d, W - 56, 58, f"第 {i:,} 世代", 26, SUB, "rm"); text(d, W - 56, 1020, "全部のセルを計算した記録", 20, DIM, "rm"); return im
+    text(d, 56, 58, f"カウンター {NAME[r]} を {'＋1' if up else '−1'} する所を、近くで見る", 40, w="Bold"); text(d, 56, 108, "黄色の 4 つのセルの高さが、数を表す。下から来る宇宙船（青）が当たって、1 目盛り" + ("上げる" if up else "下げる"), 23, SUB); text(d, W - 56, 58, f"第 {i:,} 世代", 26, SUB, "rm"); text(d, 1330, 470, NAME[r], 110, SUB, "mm"); text(d, 1530, 460, str(now), 260, GOLD, "mm", "Bold"); text(d, W - 56, 1020, "全部のセルを計算した記録", 20, DIM, "rm"); return im
 
 
 def still_machine(path, az):
@@ -291,13 +301,13 @@ def plan(rec):
         n = 120 if x[3] is None else 108; add(n, "tour", x, t); t += n
     last = 0; G = [g for g in R_.G if g <= min(R_.halted() + 30 * R_.m["every"], R_.G[-1])]; ins = {}
     for i in range(1, len(R_.m["counts"])):                                # 細かい記録のある所だけ、近くで見る
-        g, a = R_.m["counts"][i]; b = R_.m["counts"][i - 1][1]; r = next(r for r in range(len(a)) if a[r] != b[r]); v = [c for c in R_.C if g - 3900 <= c <= g]
+        g, a = R_.m["counts"][i]; b = R_.m["counts"][i - 1][1]; r = next(r for r in range(len(a)) if a[r] != b[r]); v = [c for c in R_.C if g - 3900 <= c <= g + 200]
         if len(v) > 100:
             ins[g] = (r, a[r] > b[r], v)
     k = []
     for g in G:
         for x in [x for x in ins if last < x <= g]:
-            k and add(len(k), "run", k, t, ask); t += len(k); k = []; r, up, v = ins[x]; v = v[::4] if up else v[::3]; add(len(v), "close", v, r, up)
+            k and add(len(k), "run", k, t, ask); t += len(k); k = []; r, up, v = ins[x]; v, e = event(v, r); add(len(v), "close", v, r, up, e)
         last = g; k.append(g)
     add(len(k), "run", k, t, ask); t += len(k); add(84, "run", [G[-1]] * 84, t, ask); ans = f"{n0[0]} × {n0[1]} = {end[2]}" if mul else f"A の {n0[0]} が、B と C に写って止まった"
     add(130, card, ans, ["ここまでは、" + cells + "個のセルから始めて、全部のセルを世代ごとに計算した記録", f"論理の予想と、のべ {R_.m['compared']:,} 隻を照合して、食いちがいは 0"]); add(170, "gallery", 0)
@@ -320,7 +330,7 @@ def shot(q):
     elif f == "run":
         k, t, ask = a; g = k[i]; z = lens(i, n) if n > 300 else 1.; v = View(R_.M.c * (1 - pull(z)) + R_.M.base.mean(0) * pull(z), R_.M.r, .55 + .0011 * (t + i), zoom=1.0 * z); im = R_.picture(g, v); halt = g >= R_.halted(); d = panel(im, R_.M, R_.num(g), R_.M.now(g), ("掛け算の機械：" if len(R_.M.regs) == 4 else "写す機械：") + ask, "明るい所が、いま信号の流れている所", g, halt, "全部のセルを計算した記録"); marks(d, R_.M, v, None); fade = min(1., (i + 1) / 8)
     elif f == "close":
-        v, r, up = a; im = close(v[i], r, up, i, n); fade = 1.
+        v, r, up, e = a; im = close(v[i], r, up, e); fade = 1.
     elif f == "gallery":
         im = gallery(.6 + .0015 * i); fade = min(1., i / 14, (n - 1 - i) / 14)
     else:
