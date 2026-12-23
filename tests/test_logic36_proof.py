@@ -88,3 +88,10 @@ def test_independent_program():
 def test_simulate_order():
     """カウンターの番号・型の枠の並び順を変えても、番号がとんでいても、論理の計算は同じ（ファズ試験で見つかった不具合。RESEARCH_LOG 75 節）"""
     from logic36_logic import read_layout, simulate; D = read_layout(VF.LAYOUTS["move_layout"]); want = simulate(D, [2, 1], 9)[0]; E = dict(D, regs=D["regs"][::-1], pat={o: {n: list(v)[::-1] for n, v in p.items()} for o, p in D["pat"].items()}); assert want == simulate(E, [2, 1], 9)[0] == [0, 3]
+
+
+def test_logic_uses_64_bit_times():
+    """2^31 世代を超えても、枠と時刻の桁があふれない（Windows の NumPy 1 の既定の整数は 32 ビット。U22 の 582 コマ目であふれた）"""
+    import numpy as np
+    from logic36_logic import phases, read_layout, simulate
+    D = read_layout(VF.LAYOUTS["move_layout"]); _, S, _ = simulate(D, [1, 0], 3, 0); assert phases(D).dtype == np.int64 == S.dtype
