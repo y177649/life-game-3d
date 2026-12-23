@@ -17,14 +17,14 @@ from explain_sound import BEAT, timeline
 W, H, SH, SS, FPS = 1280, 720, 586, 2, 12                                    # SH：絵の部分の高さ（下は字幕）
 PAPER, DARK, INK, GRAY, LINE = (255, 249, 233), (18, 24, 42), (52, 58, 72), (138, 144, 156), (214, 205, 182)
 GREEN, BLUE, ORG, YEL, RED, PINK = (92, 176, 74), (64, 150, 232), (245, 138, 50), (250, 200, 40), (228, 84, 84), (240, 100, 150)
-F1, F2 = "C:/Windows/Fonts/BIZ-UDGothicB.ttc", "C:/Windows/Fonts/UDDigiKyokashoN-B.ttc"; FC = {}
+F1, F2 = os.environ.get("EXPLAIN_FONTS", "C:/Windows/Fonts/BIZ-UDGothicB.ttc,C:/Windows/Fonts/UDDigiKyokashoN-B.ttc").split(","); FC = {}
 FACE = [((1, 0, 0), (1, 2, 6, 5), .80), ((-1, 0, 0), (0, 3, 7, 4), .80), ((0, 1, 0), (3, 2, 6, 7), .62), ((0, -1, 0), (0, 1, 5, 4), .62), ((0, 0, 1), (4, 5, 6, 7), 1.0), ((0, 0, -1), (0, 1, 2, 3), .4)]
 CORN = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], float); BLOCK = np.array([[0, 0, 1], [1, 0, 1], [0, 1, 0], [1, 1, 0]])
 clamp = lambda x: max(0., min(1., x)); ease = lambda x: (lambda c: c * c * (3 - 2 * c))(clamp(x)); D = {}
 
 
 def font(s, f=F1):
-    return FC.setdefault((s, f), ImageFont.truetype(f, int(s), index=1 if f == F1 else 0))
+    return FC.setdefault((s, f), ImageFont.truetype(f, int(s), index=1 if f == F1 and f.endswith("ttc") else 0))
 
 
 class C:
@@ -33,7 +33,7 @@ class C:
         s.bg = bg; s.im = Image.new("RGB", (W * SS, SH * SS), bg); s.d = ImageDraw.Draw(s.im)
 
     def t(s, x, y, w, size=30, c=None, m="mm", f=F1):
-        s.d.multiline_text((x * SS, y * SS), w, font=font(size * SS, f), fill=c or (INK if s.bg == PAPER else (240, 244, 255)), anchor=m, align="center", spacing=size * .5 * SS)
+        s.d.multiline_text((x * SS, y * SS), w, font=font(size * SS, f), fill=c or (INK if s.bg == PAPER else (240, 244, 255)), anchor=m, align="center", spacing=size * .5 * SS, stroke_width=round(size * SS * .028) if f == F2 and "Klee" in f else 0)      # Klee One は、もとの字体（UD デジタル 教科書体の太字）より細いので太らせる
 
     def r(s, x0, y0, x1, y1, fill=None, line=None, w=3, rad=14):
         s.d.rounded_rectangle([x0 * SS, y0 * SS, x1 * SS, y1 * SS], rad * SS, fill=fill, outline=line, width=int(w * SS) if line else 0)
@@ -497,13 +497,13 @@ SHIFT = dict(soup=15, alive=95, eight=45, survive=90, die=112, birth=131, rules=
              need=40, nottable=65, candy=35, candy2=85, three=70, bug=100, run21=85, mean=90, sum=93)      # 絵のまん中を、枠のまん中（640）に合わせるために右へずらす量
 SPACE = {"gun", "gun_far", "ship20", "not", "still", "lift", "minus", "plus", "test0", "test1", "whole", "whole_c", "zoom"}
 PIC = {k.rstrip("_"): v for k, v in list(globals().items()) if callable(v)}
-FULL = os.environ.get("EXPLAIN") == "full"
+FULL = os.environ.get("EXPLAIN") in ("full", "cont")
 if FULL:                                                                    # 完全版で足す章の絵
     import explain_full; PIC.update(explain_full.PIC); SPACE |= explain_full.SPACE
 
 
 # ---- 登場人物（坂本アヒルさんの立ち絵素材。explain_art.py が書き出した絵を使う。git には入れない）
-ART = "C:/Users/17764/tools/ahiru_sozai/png/"; CH = 345                     # CH：画面に出す高さ
+ART = os.environ.get("EXPLAIN_ART", "C:/Users/17764/tools/ahiru_sozai/png/"); CH = 345                     # CH：画面に出す高さ
 POSES = {"ず": ("ふつう", "わーい", "びっくり", "はてな"), "め": ("ふつう", "どや", "びっくり", "わーい")}
 
 

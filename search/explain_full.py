@@ -1,5 +1,5 @@
 """解説動画の完全版（万能計算機まで）で足す 4 章の絵。explain_video.py が EXPLAIN=full のときに読みこむ。台本は explain_script.py の EXTRA。
-usage: python -X utf8 explain_full.py runs/logic36_parts DIR 機械の名前（double・copy・u22）     機械の線と、回路の計算（どの列の宇宙船が、静かなときと変わったか）を DIR/machine_名前.pkl に書く
+usage: python -X utf8 explain_full.py runs/logic36_parts DIR 機械の名前（double・copy・mul・u22）     機械の線と、回路の計算（どの列の宇宙船が、静かなときと変わったか）を DIR/machine_名前.pkl に書く
 **セルの計算ではない**：線の光り方と数は、論理の計算（logic36_logic.py の simulate）から求める。2 倍と写す機械は、同じ数の動き方を別に全部のセルの計算でも確かめてある（runs/ の記録）。U22 はセルから動かしていない。"""
 import pickle
 import sys
@@ -8,7 +8,7 @@ import time
 import numpy as np
 
 M = {}
-SPEC = {"double": ([1, 0], 7), "copy": ([1, 0, 0], 7), "u22": ([0, 1, 0, 0, 0, 0, 0, 0], 80)}      # はじめの数と、動かすコマの数
+SPEC = {"double": ([1, 0], 7), "copy": ([1, 0, 0], 7), "mul": ([1, 2, 0, 0], 23), "u22": ([0, 1, 0, 0, 0, 0, 0, 0], 80)}      # はじめの数と、動かすコマの数
 
 
 def data(o, out, only):
@@ -88,6 +88,18 @@ def double(c, a, u, t):
 
 def copy(c, a, u, t):
     run_(c, "copy", a, u, t, ["Aから1（0なら終わり）", "Bに1を足す", "Cに1を足す → 1へ"], "写す機械")
+
+
+def mul(c, a, u, t):
+    from explain_video import GREEN, INK, YEL
+    m = M["mul"]; K = next(i for i in range(len(m["cnt"])) if all(y == m["end"] for y in m["cnt"][i:])) + 2; f = int(np.clip((u - .25) / .6, 0, .999) * K); go = u > .25; stop = go and f >= K - 1
+    view(c, "mul", f, .5 + t * .02 + u * .5, t, hot=go and not stop); c.t(40, 30, "掛け算の機械　1 × 2", 30, None, "lm")
+    for i, w in enumerate(["Aから1（0なら終わり）", "Bから1（0なら 5へ）", "Cに1を足す", "Dに1を足す → 2へ", "Dから1（0なら 1へ）", "Bに1を足す → 5へ"]):
+        y = 50 + i * 46; on = go and not stop and i == m["ins"][f]; c.r(900, y, 1245, y + 40, YEL if on else (36, 44, 70), None, rad=9); c.t(914, y + 20, f"{i + 1}　{w}", 22, INK if on else (170, 180, 208), "lm")
+    nums(c, m["end"] if stop else m["cnt"][max(f - 1, 0)] if go else m["cnt"][0], 352); c.t(1072, 473, "Cが 答え", 22, NOTE)
+    if stop:
+        c.r(960, 494, 1190, 546, GREEN, None, rad=10); c.t(1075, 520, "止まった", 32, (255, 255, 255))
+    c.t(170, 566, "列の光り方は、回路の計算から描いたもの。数の動きは、全部のマスの計算でも確かめた", 18, NOTE, "lm")
 
 
 def table_(c, rows, on=None, y=110, ttl=None):
@@ -186,7 +198,7 @@ def honest(c, a, u, t):
 
 
 ease_ = lambda x: (lambda v: v * v * (3 - 2 * v))(max(0., min(1., x)))
-PIC = dict(any=any_, table=table, table2=table2, double=double, copy=copy, univ=univ, u22=u22, honest=honest); SPACE = {"double", "copy", "u22"}
+PIC = dict(any=any_, table=table, table2=table2, double=double, copy=copy, mul=mul, univ=univ, u22=u22, honest=honest); SPACE = {"double", "copy", "mul", "u22"}
 
 if __name__ == "__main__":
     data(*sys.argv[1:4])
