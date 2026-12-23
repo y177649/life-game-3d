@@ -140,6 +140,7 @@ def signal(E, D, l, T0):
 if __name__ == "__main__":
     from logic36_events import Events
     from logic36_events_check import Count
+    from logic36_u22 import audit
     o, path, what, n = sys.argv[1:5]; n0 = [int(x) for x in n.split(",")]; R.init(o); D = settle(read_layout(path)); t = time.time(); sv = sys.argv[7] if len(sys.argv) > 7 else None
     try:
         b, x, T0, cells = pickle.load(open(sv, "rb"))
@@ -151,12 +152,14 @@ if __name__ == "__main__":
     if what == "same":
         c, T1, _, _ = start(o, D, n0, log=lambda *a, **k: None); y = lambda b, i, p: sorted((b.shape[j].astype(np.int16).tobytes(), *q) for j, q in zip(i.tolist(), p.tolist())); u, v = y(b, x[:, 0], x[:, 1:]), y(c, c.id, c.pos); print("塊", len(u), len(v), "★ 同じ" if T0 == T1 and u == v else ("違う", len(set(u) ^ set(v))))
         raise SystemExit
-    out = sys.argv[6]; t = time.time(); E = Events(x, b); N = Count(E, D, np.array(module(o)[0].D["block"], np.int64)); F = D["N"] * GP; del x; print("用意", round(time.time() - t, 1), "秒 線", len(E.lines), "点", len(E.cur), flush=True); t = time.time(); end = int(float(sys.argv[5]) * F - T0) // E.n; q = F // 16 // E.n; ev = int(sys.argv[8]) if len(sys.argv) > 8 else 4; G = check(o, D)[2]; H = halts(D); tot, seen, i = 0, [], 0; print("止まる列", H, "はじめ", [signal(E, D, h, T0) for h in H] if E.done >= 0 else "", flush=True)
+    out = sys.argv[6]; t = time.time(); E = Events(x, b); N = Count(E, D, np.array(module(o)[0].D["block"], np.int64)); F = D["N"] * GP; del x; print("用意", round(time.time() - t, 1), "秒 線", len(E.lines), "点", len(E.cur), flush=True); t = time.time(); end = int(float(sys.argv[5]) * F - T0) // E.n; q = F // 16 // E.n; ev = int(sys.argv[8]) if len(sys.argv) > 8 else 4; G = check(o, D)[2]; H = halts(D); tot, seen, i, au, rng = 0, [], 0, [0, 0], np.random.default_rng(1); print("止まる列", H, "はじめ", [signal(E, D, h, T0) for h in H] if E.done >= 0 else "", flush=True)
     while E.done < end:
+        if i % 8 == 0:                                                      # 半コマごとに、変化のあった 6 か所のまわりを、全部の塊を進める計算（Board）でも 240 世代進めて、全部のセルを比べる
+            au = [x + y for x, y in zip(au, audit(E, rng))]
         N.run(min(end, (max(E.done, 0) // q + 1) * q)); g = E.done * E.n; h = {x: signal(E, D, x, T0) for x in H}; i += 1
         if any(v[1] for v in h.values()) and not seen:
             seen = [g, h]; print("★ 止まった合図", seen, flush=True)
         if i % ev == 0 or E.done >= end or seen and seen[0] == g:
-            t1 = time.time(); bad, k = compare(E, D, n0, int((g + T0) // F) + 3, T0, G); tot += k; t += time.time() - t1; print("照合", k, "隻 不一致", len(bad), bad[:5], round(time.time() - t1, 1), "秒", flush=True); assert not bad
+            t1 = time.time(); bad, k = compare(E, D, n0, int((g + T0) // F) + 3, T0, G); tot += k; t += time.time() - t1; print("Board との比べ", au, "照合", k, "隻 不一致", len(bad), bad[:5], round(time.time() - t1, 1), "秒", flush=True); assert not bad
         print("世代", g, "コマ", round((g + T0) / F, 3), "計算", round(time.time() - t, 1), "秒 変化", E.work, "新しい組", E.evals, "点", len(E.cur), "線", len(E.lines), "数", N.hist[-1:], flush=True)
-        json.dump(dict(layout=path, start=n0, T0=T0, start_cells=cells, gens=g, frame=round((g + T0) / F, 4), counts=N.hist, compared=tot, mismatches=0, halt=seen, changes=E.work, seconds=round(time.time() - t, 1), program="logic36_events.py"), open(out, "w"))
+        json.dump(dict(layout=path, start=n0, T0=T0, start_cells=cells, gens=g, frame=round((g + T0) / F, 4), counts=N.hist, compared=tot, mismatches=0, local_board_checks=au[0], local_board_cells=au[1], halt=seen, changes=E.work, seconds=round(time.time() - t, 1), program="logic36_events.py"), open(out, "w"))

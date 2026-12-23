@@ -3,11 +3,15 @@
 配置と論理の計算は、はじめの形を作ることと、答えを比べることにだけ使う。途中の計算は、セルの位置関係だけで進む。
 usage: python -X utf8 logic36_u22.py DIR 置き方 はじめの数,… コマの数 記録.json [照合の間隔（世代、既定 = 1 コマの 1/4）]"""
 import json
-import resource
 import sys
 import time
 
 import numpy as np
+
+try:
+    import resource                                                         # Windows にはない（使ったメモリを書くだけ）
+except ImportError:
+    resource = None
 
 import logic36_r110 as R
 from logic36 import GP, P
