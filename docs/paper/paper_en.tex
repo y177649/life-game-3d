@@ -228,7 +228,7 @@ U22 (compiled) & 22 & 8 & 76\,800 & 1\,620 & 1\,660\\\bottomrule
 
 \section{Running complete machines}\label{sec:runs}
 
-We evolved complete machines from their finite initial patterns. The only cells removed during a run were ships that had passed their last collision and ships fired backwards, neither of which can meet anything again. At regular intervals every ship on the board was compared with the prediction of the logical formulas. No mismatch remained in any run. In the run of \textsf{copy}, one reported difference was traced to the comparison program, which did not exclude a ship in the middle of a collision with a still life at value~0; the program was corrected.
+We evolved complete machines from their finite initial patterns. The only cells removed during a run were ships that had passed their last collision and ships fired backwards, neither of which can meet anything again. At regular intervals the ships on the board, except those in the middle of a collision, were compared one by one with the prediction of the logical formulas. No mismatch remained in any run. In the run of \textsf{copy}, one reported difference was traced to the comparison program, which did not exclude a ship in the middle of a collision with a still life at value~0; the program was corrected.
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.72\textwidth]{../paper_fig_en/fig4_layout.png}
