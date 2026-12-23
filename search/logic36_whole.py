@@ -90,8 +90,9 @@ class Quiet:
                 assert np.array_equal(v, self.alive(n, 1e9)), n
 
 
-def start(o, D, n0, log=print, lead=800):
-    """(盤面, 始まりの時刻, 銃の場所)。始まりの時刻は、START が最初の衝突の場所を通る lead 世代前"""
+def start(o, D, n0, log=print, lead=800, ships=None):
+    """(盤面, 始まりの時刻, 銃の場所)。始まりの時刻は、START が最初の衝突の場所を通る lead 世代前。
+    ships にリストを渡すと、列を飛んでいる途中の宇宙船 (列, 枠) は、盤面に入れずにそこへ足す（大きい機械で、全部のセルの一覧を作らないため。logic36_u22.py）"""
     bad = check(o, D)[0]; D = D if bad else settle(D); L, kill, N = D["L"], D["kill"], D["N"]; bad, s, G = (bad, None, None) if bad else check(o, D); log("間隔の検査", "★ 合格" if not bad else bad[:5], s, flush=True); assert not bad
     Q = Quiet(D); Q.check(); hit = min(L[b][1] + P * kb + GP * m for a, ka, b, kb, m in kill if a == "START"); T0 = int(hit) - lead; ev = {n: [] for n in L}; mid = {n: set() for n in L}; C, NM = [], []; b = Board(); b.t = T0
     for a, ka, c, kb, m in kill:
@@ -125,6 +126,8 @@ def start(o, D, n0, log=print, lead=800):
             d, t, q = l; c, s0 = R.place((d, int(t + P * G[n] - T0 + GP), np.asarray(q) + 15 * G[n] * V(*d)), 0); C.append(M2.run(c, GP, 10**6)); NM.append(f"銃 {n} 枠 {s0} 場所 {G[n]}"); s1 = s0 - 1       # 48 世代前に置いて動かす（撃ったばかりの宇宙船と芯が接している瞬間があるため）
         for s in range(0 if n == "START" else int((T0 - l[1] - P * end) // GP), s1 + 1):
             if s not in mid[n] and (done is None or s > done) and pre(n, s) < end and has(n, s, pre(n, s)):
+                if ships is not None:
+                    ships.append((n, s)); continue
                 C.append(at(l, s, T0)); NM.append(f"宇宙船 {n} 枠 {s} 場所 {pre(n, s):.1f}")
     u = np.concatenate(C); x, k = np.unique(u, axis=0, return_counts=True)
     if len(x) < len(u):

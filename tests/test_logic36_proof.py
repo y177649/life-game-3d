@@ -57,6 +57,12 @@ def test_delta_equals_cluster():
     assert random_boards(1, 0, 12) == 360
 
 
+def test_events_equals_cluster():
+    """出来事の順の計算（logic36_events）が、無作為な盤面で、前の版（logic36_cluster）と毎歩、全セルで一致する"""
+    from logic36_events_check import random_boards
+    assert random_boards(5, 0, 12, 40) > 300
+
+
 def test_independent_program():
     """numpy だけで書いた別の計算：公開している形が合格し、乱数の盤面でいつもの計算と一致する"""
     import logic36_independent as I
