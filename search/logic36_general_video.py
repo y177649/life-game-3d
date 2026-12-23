@@ -137,6 +137,7 @@ def paint(base, hot, view, only=None, step=36., path=None):
         a = tint(b * np.array([1, 1, 1, 1, .7], np.float32)[:, None, None], 2.2 if hot is None else .36 if step > 100 else 1.)
     if hot is not None and len(hot[0]):
         q, k = hot; h = splat(view(q), k, np.full(len(q), (48. if step < 100 else step) * view.sc)); real = step < 100; e = tint(np.stack([gaussian_filter(x, .8) for x in h]) if real else h, 3. if real else 1.1, .3 if real else .12); g = tint(np.stack([gaussian_filter(x[::2, ::2], 3.) for x in h]), 3. if real else .35).repeat(2, 0).repeat(2, 1); a = a + e * 1.05 + g * (.55 if real else .35)
+    y = np.arange(H); a *= np.clip(np.minimum((y - 90) / 90, (990 - y) / 70), .13, 1)[:, None, None]      # 上と下の文字の所は、線を暗くする
     return Image.fromarray(np.clip(BG + a * (255 - BG), 0, 255).astype(np.uint8))
 
 
