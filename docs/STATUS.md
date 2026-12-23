@@ -76,6 +76,11 @@
 
 ## 実行中のもの
 
+- **12月24日 0時37分に始めたもの（ローカルの PC、CPU 1 個ずつ）**：
+  - **U22 に番号 323 のプログラムを動かさせる計算**（約 1,670 億世代、11〜20 時間の見込み。RESEARCH_LOG 99 節）。`search/` で `python -X utf8 -u logic36_events_long.py runs/logic36_parts runs/logic_3-6-5_u22_layout.json.gz 0,323,0,0,0,0,0,0 results/events/u22_323.json results/events/u22_start_323.pkl`。止まっていたら、同じ命令で続きから始まる（30 分ごとに保存）。
+  - U22 の全部の命令を通る入力 [0,3,0,0,0,0,6,6]（98 節。`results/events/u22_all.log`。こちらは途中から再開できない）。
+  - 証明の検査の通し（`results/verify5.log`）。
+
 - **12月23日 7 時 20 分の時点**（手元の PC、CPU。照合の不一致はどれも 0。ユーザーの外出で、作業はここで区切った）：
   - `logic36_verify.py long`（`results/verify4`）は 48 項目すべて合格（7,211 秒）。そのあとに足した検査（カウンターの手前側、はじめの形の比較）は、別に動かして合格。**最後の版だけでの通しは、12月23日 23時57分に始めた**（`OUT=results/verify5`、同時に 8 個、記録は `search/results/verify5.log`。配置の検査に `copy`・`mul`・`dechalt` を足した。この 3 つは先に合格）。
   - `logic36_cross_check.py`（速い計算と、別の AI の計算の、盤面の全部のセルの比較）：3 区間とも全部一致して終わった。
