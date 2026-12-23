@@ -1,0 +1,268 @@
+% English version.  Build: latexmk -pdf paper_en.tex   (or: tectonic paper_en.tex)
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,array,url}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+\newcommand{\Rule}{\textsf{3,6/5}}
+\newcommand{\pf}{\emph{Proof outline.}\ }
+
+\title{Finite-Pattern Counter Machines in the\\ Three-Dimensional Life-like Rule B5/S36}
+\author{[Author name]\\ {\normalsize [Affiliation]}\\ {\normalsize [e-mail]}}
+\date{Draft, 23 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{center}\fbox{\parbox{0.92\textwidth}{\small\textbf{Status of this draft.}
+The proof has been reviewed only with the help of AI systems and by computer checks. No human expert has verified it yet. Remove this box only after such a review.}}\end{center}
+
+\begin{abstract}
+We study the two-state, outer-totalistic cellular automaton on the cubic lattice with the 26-cell Moore neighbourhood in which a live cell survives with 3 or 6 live neighbours and a dead cell becomes live with exactly 5 (rule \Rule{} in Bays' notation, B5/S36). We describe a construction which, for every counter machine $M$ and every input, computes a pattern with finitely many live cells whose evolution simulates $M$. Since counter machines simulate Turing machines, the rule is Turing complete in the strong sense that no infinite background is needed. Signals are streams of a period-20 spaceship emitted by a period-48 gun. A collision in which one ship survives intact and the other is annihilated yields NOR gates with free fan-out. A counter is a four-cell still life whose position is moved by salvos of ships. The proof combines hand-written lemmas on independence, routing and control with exhaustive computer checks of finitely many local cases. We also ran complete machines generation by generation: an adder started from 1\,792\,009 live cells computes $1+1=2$ and halts, and machines wired by a general compiler, with 6.5 to 10.3 million live cells, compute $1+1$, $2+1$, $3+2$ and the doubling of 1, and halt.
+\end{abstract}
+
+\noindent\textbf{Keywords:} cellular automata, Game of Life, three dimensions, Turing completeness, counter machines, computer-assisted proof
+
+\section{Introduction}\label{sec:intro}
+
+Conway's Game of Life is computationally universal. The classical argument encodes signals as gliders and numbers as the positions of blocks~\cite{winning}. Durand and R\'oka~\cite{durand} pointed out that the memory part of that argument is hard to verify, and that a universality claim has to fix how the initial configuration is computed, how halting is recognised and how the output is read. Chapman~\cite{chapman} built a counter-type machine using sliding blocks, and Rendell~\cite{rendell} built and ran a universal Turing machine.
+
+Bays~\cite{bays87} searched for three-dimensional analogues of Life and proposed the rules 4,5/5 and 5,6,7/6. He expected native guns to be hard to find, but noted that any gun in three dimensions would open the way to building purposeful patterns. The rule \Rule{} studied here is one of the many rules listed in his later note~\cite{bays06}.
+
+\paragraph{Contribution.} We give a construction that turns every counter machine and input into a \emph{finite} pattern of rule \Rule{} that simulates it (Theorem~\ref{thm:main}). The conditions of Durand and R\'oka are fixed explicitly in Table~\ref{tab:sim}. The local cases are checked exhaustively by computer, and complete machines have been run (Section~\ref{sec:runs}).
+
+\paragraph{Related work.}
+\emph{Infinite backgrounds.} In 5,6,7/6, Bays' ``time--space barrier'' confines a copy of two-dimensional Life between periodic walls~\cite{bays87}, and the same idea works for 5,7/6. These rules therefore inherit the universality of Life if infinitely many live cells are allowed. Imai, Oroji and Kubota~\cite{imai} exhibit candidates for weak universality, via rule~110~\cite{cook}, in a three-dimensional Larger-than-Life rule of radius~4.
+\emph{Other three-dimensional automata.} Universal reversible automata are known~\cite{miller}, and Wuensche and G\'omez Soto describe glider guns in isotropic three-dimensional rules~\cite{wuensche}.
+\emph{Guns and machines with 26 neighbours.} Mansmann~\cite{mansmann} published a period-508 gun for B6/S3578, and states that gates, counters, register machines and a small halting Turing machine were also built in that rule, with details to appear in a later version. We have not seen those details and cannot compare them.
+The gun of \Rule{} is therefore not the first gun in three dimensions, and the sliding-block memory is not a new idea. Within the literature we could examine, we found no published proof of computational universality from finitely many live cells for a two-state, outer-totalistic rule with 26 neighbours. We were not able to examine all of the ConwayLife forum or the original text of~\cite{winning}.
+
+\section{Definitions and main result}\label{sec:defs}
+
+Let $\mathbb{Z}^3$ be the set of sites, each \emph{live} or \emph{dead}. The neighbours of a site are the 26 other sites whose coordinates each differ by at most~1. A \emph{cell} is a live site.
+
+\begin{definition}[Rule \Rule]
+All sites are updated simultaneously. If a site has $k$ live neighbours, a live site stays live iff $k\in\{3,6\}$, and a dead site becomes live iff $k=5$.
+\end{definition}
+
+\begin{definition}[Ship, line, slot]
+The \emph{ship} is the pattern of Figure~\ref{fig:ship}, which reappears after 20 generations translated by 15 sites along an axis. A \emph{line} is a sequence of possible ship positions following each other at intervals of 48 generations on one straight track. These positions are the \emph{slots} of the line, indexed by $s\in\mathbb{Z}$. An occupied slot encodes~1 and an empty slot encodes~0. A line is determined by its direction, a time offset and a spatial offset.
+\end{definition}
+
+\begin{definition}[Frame]
+For a fixed integer $N$, a \emph{frame} is a block of $N$ consecutive slots, that is, $48N$ generations.
+\end{definition}
+
+\begin{definition}[Counter machine]
+A counter machine has finitely many counters holding non-negative integers and a finite list of instructions of two kinds: (i)~increment counter $r$ and go to instruction $a$; (ii)~if counter $r$ is zero go to $a$, otherwise decrement it and go to~$b$. A target may be \textsf{halt}.
+\end{definition}
+
+Counter machines simulate Turing machines~\cite{minsky}. Two counters suffice if the input is suitably encoded, but we do not bound their number and do not use this fact.
+
+\begin{theorem}\label{thm:main}
+For every counter machine $M$ and every input $n=(n_1,\dots,n_k)$ one can compute a pattern $C(M,n)$ with finitely many live cells whose evolution under rule \Rule{} simulates $M$ started on $n$, in the sense of Table~\ref{tab:sim}. In particular, $M$ halts on $n$ if and only if a ship ever passes one of finitely many places that depend only on~$M$.
+\end{theorem}
+
+\begin{table}[t]\centering\small
+\caption{What ``simulates'' means, following the requirements of~\cite{durand}.}\label{tab:sim}
+\begin{tabular}{@{}p{0.19\textwidth}p{0.75\textwidth}@{}}\toprule
+Initial pattern & A terminating computation maps $(M,n)$ to $C(M,n)$. Changing $n$ changes only the heights of the still lives of the counters, by 15 sites per unit.\\\addlinespace
+Halting & A ship passes beyond the last collision of a line that signals a transition to \textsf{halt}. The places to watch do not depend on $n$. If $M$ does not halt, no ship ever passes them.\\\addlinespace
+Intermediate steps & The configuration is read once per frame. The current instruction is the index $j$ of the line $S_j$ whose slots are all occupied. If there is none, the frame is the second frame of a decrement, or lies after the halt signal, or before the start. The value of a counter is its height divided by 15, corrected by the operations that have passed height 0 but have not yet finished.\\\addlinespace
+Output & After the halt signal, wait until all operations already started have passed height 0 (a time computable from the layout), and then until no ship of an operation is rising towards a still life. This wait is finite. The heights divided by 15 are the output.\\\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Components}\label{sec:parts}
+
+\subsection{Ship and gun}
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.8\textwidth]{../paper_fig_en/fig1_ship.png}
+\caption{The ship, shown every four generations. It moves to the right by 15 sites in 20 generations. Its population varies between 36 and 252.}\label{fig:ship}
+\end{figure}
+
+The \emph{gun} has 58 cells in a $10\times8\times9$ box. Every 48 generations it emits one ship forwards and one backwards, and only the forward line is used for computation. An undisturbed gun occupies every slot of its line.
+
+\begin{lemma}[Gun]\label{lem:gun}
+For each of the 48 phases, the gun returns every 48 generations to the same core together with one new ship on its line.
+\end{lemma}
+
+This is a finite check, performed for all 48 phases.
+
+\subsection{Collisions and NOR}
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.8\textwidth]{../paper_fig_en/fig2_nor.png}
+\caption{Two ships meeting at a right angle. Top: if the killer (blue) is present, the victim (orange) is destroyed and the killer survives intact. Bottom: without the killer, the victim passes.}\label{fig:nor}
+\end{figure}
+
+Let $a$ and $b$ be perpendicular lines. We use collisions in which a ship in slot $s$ of $a$ destroys the ship in slot $s+m$ of $b$ and survives intact (Figure~\ref{fig:nor}). If $b$ is the line of a gun and is crossed by $a_1,\dots,a_k$, then a slot of $b$ remains occupied iff the corresponding slots of all $a_i$ are empty, so
+\[ b=\mathrm{NOR}(a_1,\dots,a_k). \]
+NOR is functionally complete. Because the killer survives, one signal can act on any number of lines, and no separate splitter is needed.
+
+\begin{lemma}[Collision]\label{lem:coll}
+For each collision type used, and for every pattern of occupied and empty slots, all killers survive intact, and a victim survives iff its killer is absent.
+\end{lemma}
+\begin{proof}[Proof outline]
+Every 48 generations there is a \emph{quiet} moment at which only ships are present near the crossing. Between two quiet moments, only slots within a window of three consecutive slots come within three sites of the disturbed region, so the evolution up to the next quiet moment is determined by the occupancy of these slots. The computer check runs a de Bruijn sequence containing all $4^4=256$ occupancy patterns of four consecutive slot pairs, which covers every case. That the time at which a victim disappears is independent of the neighbouring slots is checked separately in all cases.
+\end{proof}
+
+Of the 731 collision types examined, 730 pass, and the remaining one is not used.
+
+\subsection{Counter}
+
+A number is stored in the position of the still life with cells $(0,0,1),(1,0,1),(0,1,0),(1,1,0)$. Each of its cells has three live neighbours and no dead site near it has five, so it is stable. The value is its height on a vertical axis divided by~15 (Figure~\ref{fig:plus}). A salvo of 22 ships raises it by one unit, and a salvo of 2 ships lowers it by one unit. The zero test sends ships across the axis at height~0: they are destroyed if the value is~0 and pass if it is at least~1.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.8\textwidth]{../paper_fig_en/fig3_plus1.png}
+\caption{An increment. The still life (green) rises by 15 sites after being hit by 22 ships (orange).}\label{fig:plus}
+\end{figure}
+
+A counter module contains 11 guns that place the salvos on the axis. It has five input lines $A_0,A_1,W_0,W_1,W_2$ for $\pm1$, normally fully occupied, and one input line $T$ for the test, normally empty. The set of slots that must be emptied to trigger $+1$ or $-1$ is called the \emph{pattern} of that operation.
+
+\begin{lemma}[Counter]\label{lem:counter}
+Starting from the quiet state, one operation $+1$, $-1$ (at value $\ge1$) or a test returns the module to exactly the same state, up to the height of the still life. The test destroys every test ship at value 0 and none at value at least 1. This holds for every value. Cells outside the tracks of the lines stay in a fixed finite box around the module or the still life, and every line leaves the module with intact ships only.
+
+Moreover, arbitrarily long sequences of operations and tests act correctly, each test answering for the value after all operations of earlier frames, provided that: (a)~$N\ge400$; (b)~in each frame the empty slots of the five $\pm1$ inputs are none, the $+1$ pattern or the $-1$ pattern; (c)~in each frame $T$ is completely full or completely empty; (d)~no frame contains both an operation and a test; (e)~a decrement occurs only when the value after all earlier operations is at least~1; (f)~there are no operations or tests before some frame.
+\end{lemma}
+\begin{proof}[Proof outline]
+Small values are checked directly. A salvo moves 15 sites in 20 generations without changing shape, so a salvo meeting the still life at height $15n$ higher does so exactly $20n$ generations later in the same relative position. The reaction is thus a translate in space and time of one that was checked. The relative timing with the input streams does depend on $n$, but the reaction stays in the box $[-3,8]\times[-2,17]\times[-31,33]$ relative to a corner moving with the still life, which is 87, 54 and 111 sites away from the tracks of $W_0$, $W_1$ and $W_2$.
+
+It remains to treat a test that arrives while an earlier operation is still on its way to a high still life. The last ship of an operation needs at most $20h+18$ generations from passing height 0 until the reaction at height $15h$ is over. A test lies in a different frame, and by (a) it comes at least 9\,144 generations after the operation has passed height~0. An operation can therefore be unfinished only if the still life is more than 457 units high, and then the test ships meet neither the still life nor the reaction. The complete case analysis is given in the supplement~\cite{repo}.
+\end{proof}
+
+\section{Assembling components}\label{sec:assembly}
+
+\begin{lemma}[Independence]\label{lem:indep}
+Let $A$ and $B$ be sets of live cells such that every $a\in A$ and $b\in B$ differ by at least 3 in some coordinate. Then the successor of $A\cup B$ is the union of the successors of $A$ and~$B$.
+\end{lemma}
+\begin{proof}
+A site at distance at most 1 in every coordinate from both $a$ and $b$ would force $a$ and $b$ to differ by at most 2 in every coordinate. Hence the $3\times3\times3$ block around any site meets at most one of $A$ and $B$, and the next state of the site is determined by that set alone.
+\end{proof}
+
+It therefore suffices to enclose each component in a region and to keep the regions apart.
+
+Two lines are connected through \emph{relays}. A relay is the line of a gun that is crossed by the previous line and crosses the next one. Each relay negates the signal, so an even number is used. The two coordinates of a line perpendicular to its direction are called its \emph{levels}.
+
+\begin{lemma}[Routing]\label{lem:route}
+Let $a$ and $b$ be two logic lines and $m$ a slot offset. If the available time difference $T$ is large enough, there is an even number, at least 8, of relays such that a ship in slot $s$ of $a$ deletes the ship in slot $s+m$ of $b$. The relays can be chosen to stay away from any given finite set of lines and boxes, so any number of connections can be added one after another.
+\end{lemma}
+\begin{proof}[Proof outline]
+\emph{Residues.} Shifting a line by 15 sites and 20 generations gives the same line, so the relative position of $a$ and $b$ matters only modulo a group with $2\cdot15^3\cdot20=135\,000$ classes. For all 36 pairs of directions and both cyclic orders of the axes, a computer check shows that every class is realised by some choice of collision types.
+\emph{Lengths.} What remains is a linear system for the lengths of the relays. If all six directions occur, lengthening two opposite relays by the same amount changes the time but not the position. With $n$ relays the number of solutions therefore grows like $T^{\,n-2}$.
+\emph{Avoidance.} Each forbidden level removes only $O(T^{\,n-3})$ solutions, and there are finitely many forbidden levels, so solutions remain for large $T$.
+\emph{Fixed levels.} The relays adjacent to $a$ and $b$ inherit one level which cannot be varied. A separate argument shows that either their other level separates them, or a gap of at least 12 sites remains. Details are given in the supplement~\cite{repo}.
+\end{proof}
+
+\section{Control circuit}\label{sec:control}
+
+For each instruction $j$ there is a line $U_j$ meaning ``the current instruction is not $j$''. Instruction $j$ is executed in a frame in which $U_j$ is completely empty. With $r$ the counter of instruction $j$, the circuit computes
+\begin{align*}
+S_j&=\neg U_j &&\text{(instruction $j$ is current)},\\
+V_j&=\neg(U_j\vee\neg T_r) &&\text{(instruction $j$, counter $r$ is not zero)},\\
+Z_j&=\neg(U_j\vee T_r) &&\text{(instruction $j$, counter $r$ is zero)},
+\end{align*}
+where $T_r$ carries ships only when some $S_j$ testing counter $r$ is active, and is read after it has crossed the counter. An increment sends the $+1$ pattern to its counter and empties the $U$ line of its target in the next frame. For a conditional decrement, $Z_j$ empties the $U$ line of the zero target in the next frame, while $V_j$ sends the $-1$ pattern in the next frame and empties the $U$ line of the other target two frames later. The $\pm1$ patterns are stored in closed loops with a period of $N$ slots. The computation is started by a gunless line \textsc{start} of $N$ ships, which empties $U_0$ for one frame.
+
+\begin{lemma}[Control]\label{lem:control}
+If $N$ is large enough, the whole circuit can be routed, and it simulates $M$ instruction by instruction.
+\end{lemma}
+\begin{proof}[Proof outline]
+The positions of the logic lines are fixed independently of $N$, so the number of connections and of forbidden levels does not depend on $N$, whereas the available time differences grow linearly with $N$. Lemma~\ref{lem:route} then applies to every connection. Correctness follows by induction over the executed instructions, with the invariant that at the start of an instruction exactly the $U$ line of the current instruction is empty and the values of the counters are those of $M$. Tests and $\pm1$ operations on the same counter always fall into different frames, as Lemma~\ref{lem:counter} requires.
+\end{proof}
+
+\begin{lemma}[Checked layouts are correct]\label{lem:checked}
+Every layout whose logical formulas agree with the circuit above and whose components pass the spacing check of Section~\ref{sec:checks} simulates $M$, however the layout was found.
+\end{lemma}
+\begin{proof}[Proof outline]
+Ignoring the cells, first define the occupancy of all slots frame by frame from the formulas, taking the values for an empty \textsc{start} line before the first frame. By the induction of Lemma~\ref{lem:control} these values simulate $M$ and satisfy conditions (a)--(f) of Lemma~\ref{lem:counter}. Now glue the space-time histories of guns, lines, collisions and counters that realise these values. By the spacing check, every $3\times3\times3$ block meets at most one component, so the glued history obeys the rule everywhere. Values differing from the quiet ones can be traced back to \textsc{start}. Before the first collision of \textsc{start}, the glued history therefore coincides with the quiet history plus the ships of \textsc{start}, which is the initial pattern. The rule is deterministic, so the evolution of the initial pattern is the glued history.
+\end{proof}
+
+\section{Finitely many cells}\label{sec:finite}
+
+A circuit that has been running forever contains infinitely many ships that have left it. The initial pattern is obtained as follows. Take the state, at one moment, of the circuit in which no instruction has ever been active, with the ships of \textsc{start} on their way. Delete, on every line, the ships more than a fixed distance beyond its last collision, and all ships fired backwards by the guns. The deleted ships never meet anything again, so the gluing argument of Lemma~\ref{lem:checked} applies to the remaining components. What is left are the guns, the ships between each gun and its last collision, the cells of collisions in progress, the counters and the $N$ ships of \textsc{start}. This is a finite set.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Given $M$, enumerate values of $N$ and candidate layouts until one passes the checks of Lemma~\ref{lem:checked}. By Lemmas~\ref{lem:route} and~\ref{lem:control} such a layout exists, so the search terminates. By Lemma~\ref{lem:checked} the layout simulates $M$. The truncation above gives a finite pattern, and the input is set by the heights of the still lives. Halting is signalled by a line that carries ships only after a transition to \textsf{halt}.
+\end{proof}
+
+\section{Computer checks}\label{sec:checks}
+
+Table~\ref{tab:checks} lists the finite cases established by computer. The complete suite of 49 items passes. As negative controls, 19 deliberately damaged layouts were all rejected by the spacing check. The components and the wiring were also checked by separately written programs, produced by AI systems that had access only to a data file describing the components and to the text of the proof, respectively. Both gave the same results.
+
+\begin{table}[t]\centering\small
+\caption{Computer checks.}\label{tab:checks}
+\begin{tabular}{@{}p{0.34\textwidth}p{0.36\textwidth}p{0.22\textwidth}@{}}\toprule
+Check & Result & Used in\\\midrule
+Gun, 48 phases & all pass & Lemma~\ref{lem:gun}\\
+731 collision types, all occupancy patterns & 730 pass, 1 excluded & Lemma~\ref{lem:coll}\\
+Counter: $+1$, $-1$, tests & 5 cases pass & Lemma~\ref{lem:counter}\\
+Large values, consecutive tests & pass & Lemma~\ref{lem:counter}\\
+Routing residues, 72 cases & all 135\,000 classes realised & Lemma~\ref{lem:route}\\
+Logical formulas of layouts & agree with Section~\ref{sec:control} & Lemma~\ref{lem:checked}\\
+Spacing of components & all layouts pass & Lemma~\ref{lem:checked}\\
+Fast simulator against a separately written one & identical cells in 3 intervals of 1\,200 generations & Section~\ref{sec:runs}\\\bottomrule
+\end{tabular}
+\end{table}
+
+A compiler turns an instruction table into a layout. Table~\ref{tab:layouts} gives the sizes. U22 is a universal machine with 22 instructions derived from Korec~\cite{korec}. Its table was taken from~\cite{ivanov,alhazov}, with one misprint, common to both, corrected against~\cite{korec}. Theorem~\ref{thm:main} does not depend on this table. The layout of U22 passes the checks, but the machine has not been run.
+
+\begin{table}[t]\centering\small
+\caption{Layouts that pass the checks.}\label{tab:layouts}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Machine & Instructions & Counters & $N$ & Lines & Collisions\\\midrule
+adder, compact wiring 1 & 2 & 2 & 1\,200 & 205 & 190\\
+adder, compact wiring 2 & 2 & 2 & 1\,200 & 199 & 184\\
+\textsf{move} (adder, compiled) & 2 & 2 & 4\,800 & 342 & 342\\
+\textsf{double} (compiled) & 3 & 2 & 7\,200 & 414 & 416\\
+\textsf{copy} (compiled) & 3 & 3 & 4\,800 & 465 & 459\\
+U22 (compiled) & 22 & 8 & 76\,800 & 1\,620 & 1\,660\\\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Running complete machines}\label{sec:runs}
+
+We evolved complete machines from their finite initial patterns. The only cells removed during a run were ships that had passed their last collision and ships fired backwards, neither of which can meet anything again. At regular intervals every ship on the board was compared with the prediction of the logical formulas. No mismatch remained in any run. In the run of \textsf{copy}, one reported difference was traced to the comparison program, which did not exclude a ship in the middle of a collision with a still life at value~0; the program was corrected.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.72\textwidth]{../paper_fig_en/fig4_layout.png}
+\caption{The compact adder. Each segment is a line from its gun to its last collision. Lines inside the counters and \textsc{start} are omitted.}\label{fig:layout}
+\end{figure}
+
+The adder repeatedly decrements counter~0 and increments counter~1, and halts when counter~0 is zero. The compact version (Figure~\ref{fig:layout}) omits the circuit that selects instructions. It started from 1\,792\,009 cells on input $(1,1)$, reached $(0,1)$ by generation 97\,200 and $(0,2)$ by generation 160\,800, and the halt signal was observed at generation 240\,800 (Figure~\ref{fig:counts}). Table~\ref{tab:runs} lists all runs.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.8\textwidth]{../paper_fig_en/fig5_counts.png}
+\caption{Values of the two counters while the compact adder computes $1+1$.}\label{fig:counts}
+\end{figure}
+
+\begin{table}[t]\centering\small
+\caption{Complete runs. ``Halt seen'' is the generation at which the halt signal was observed, not the first at which it was present. In every case the signal line was empty initially and all 15 inspected slots were occupied when it was observed. A dash means that the number is not reported here.}\label{tab:runs}
+\begin{tabular}{@{}llllrr@{}}\toprule
+Machine & Input & Final values & Expected & Halt seen & Ships compared\\\midrule
+\input{rows_runs}
+\end{tabular}
+\end{table}
+
+The compiled machines include the instruction-selecting circuit. \textsf{move} starts from 6\,484\,547 cells on input $(1,1)$, \textsf{copy} from 7\,536\,587 and \textsf{double} from 10\,278\,691 on the inputs $(1,0,0)$ and $(1,0)$.
+
+\section{Limitations and open problems}\label{sec:concl}
+
+The argument depends on computer checks, and an error in the programs would affect the lemmas. The programs, layouts and results are public~\cite{repo} so that others can repeat them. Only small machines have been run in full. The construction is slow: compiled $1+1$ takes about $9\times10^5$ generations until halting was observed.
+
+Open problems include the following. (1)~Are other three-dimensional rules, such as 4,5/5 and 5,7/6, universal from finitely many cells? (2)~Can a Turing machine be built directly in \Rule, avoiding the slowdown of counter machines? (3)~Can a universal machine be made small enough to be run in full? (4)~How large must $N$ and $T$ in Lemmas~\ref{lem:route} and~\ref{lem:control} really be?
+
+\section*{Data and code availability}
+Programs, layouts, results and the full proof (in Japanese) are available at~\cite{repo}, branch \texttt{counter-machine}. The short verification takes a few minutes. The compact-adder run was made with the program version of commit \texttt{03a86b4} or earlier; later versions place some guns differently, which changes the initial number of cells slightly.
+
+\section*{Use of AI tools}
+The search for components, the programs, the proof text and this manuscript were produced with the help of an AI system (Claude, Anthropic), and the internal reviews were also carried out by AI systems. The author is responsible for the content. [Adapt this statement to the policy of the venue.]
+
+\input{refs}
+\end{document}

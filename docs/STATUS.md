@@ -50,6 +50,8 @@
 
 11. ~~落ち着いた解説動画（男声のほう）の直し~~ 作り直した（12月23日、`search/results/video/film_1plus1_v2.mp4` 32 MB と、スマホ用の `film_1plus1_v2_phone.mp4` 11 MB。どちらも git の外。2 分 56 秒）。ユーザーに見てもらい、よければリリースの古いほうと差し替える（RESEARCH_LOG 80 節）。
 
+**論文（12月23日）**：LaTeX の原稿を日本語（[paper/paper_ja.tex](paper/paper_ja.tex)）と英語（[paper/paper_en.tex](paper/paper_en.tex)）で書いた。手元に TeX がなく、まだ PDF にしていない。残り：組版の確認、著者名と所属、補題 3〜7 の完全な証明を載せるか（今は概略で、詳細は PROOF_TURING.md。英訳はない）、投稿先の様式と AI の決まりへの合わせ、読めていない原典の確認。
+
 **先生と学会（12月23日）**：先生が確認中で、学会に出そうと言ってくれている。専門ではないので、新規性の助言は難しそう。先生用のまとめは [TEACHER_SUMMARY.md](TEACHER_SUMMARY.md)。候補は UCNC 2027（締切 3月22日、仮）と AUTOMATA 2027（募集は未確認）。情報処理学会の全国大会は 12月7日に締め切られた。
 
 **ユーザーの判断待ち**：専門の研究者に見てもらうこと（先生からの紹介など）、PR のマージ（11 → 12 の順）、フォーラムへの投稿、動画を YouTube などへ出すか。**動画 2 本は、12月23日にユーザーの指示で GitHub のリリースに置いた**（https://github.com/y177649/life-game-3d/releases/tag/video-1plus1）。

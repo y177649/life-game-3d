@@ -2,6 +2,7 @@
 usage: python -X utf8 logic36_paper_figs.py DIR [図の番号,…]      （DIR は results/logic36_parts）。出力は ../docs/paper_fig/"""
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -16,7 +17,8 @@ from logic36_compile import module
 from logic36_layout_proof import check
 from logic36_logic import read_layout
 
-OUT = "../docs/paper_fig/"; SS = 2; FONT = "C:/Windows/Fonts/YuGothB.ttc"
+EN = os.environ.get("FIG_LANG") == "en"                                    # 英語の論文の図は FIG_LANG=en で作る
+OUT = "../docs/paper_fig_en/" if EN else "../docs/paper_fig/"; SS = 2; FONT = "C:/Windows/Fonts/YuGothB.ttc"
 BG, INK, SUB, GRID = (252, 252, 251), (11, 11, 11), (82, 81, 78), (225, 224, 217)
 BLUE, ORANGE, AQUA, GRAY = (37, 125, 224), (244, 114, 48), (0, 184, 148), (150, 149, 143)      # AQUA はカウンターの静物
 CORN = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], float)
@@ -24,11 +26,28 @@ FACE = [((1, 0, 0), (1, 2, 6, 5), .82), ((-1, 0, 0), (0, 3, 7, 4), .82), ((0, 1,
 font = lambda s: ImageFont.truetype(FONT, int(s * SS))
 
 
+TR = [(r"^(\d+) マス$", r"\1 sites"), (r"^(\d+) 世代　(\d+) セル$", r"gen \1: \2 cells"), (r"^(\d+) 世代$", r"gen \1"), (r"^(\d+) 世代：ぶつかる前$", r"gen \1: before"), (r"^(\d+) 世代：ぶつかる途中$", r"gen \1: during"),
+      (r"^(\d+) 世代：ぶつかったあと$", r"gen \1: after"), (r"^消す側の宇宙船が「いる」.*", "Killer present: the victim is destroyed"), (r"^消す側の宇宙船が「いない」.*", "Killer absent: the victim passes"), (r"^消す側$", "killer"), (r"^消される側$", "victim"),
+      (r"^衝突でくずれたセル$", "debris of the collision"), (r"^はじめ：数 0$", "start: value 0"), (r"^1 隻目が近づく$", "first ship arrives"), (r"^途中$", "in progress"), (r"^終わり：数 1$", "end: value 1"), (r"^第 (\d+) 世代$", r"gen \1"),
+      (r"^静物（4 セル）$", "still life"), (r"^宇宙船と、反応の途中のセル$", "ships and reacting cells"), (r"^カウンター (\d)$", r"counter \1"), (r"^軸の長さ = 3000 マス$", "axis length = 3000 sites"), (r"^論理とカウンターの入り口の列$", "logic lines and counter inputs"),
+      (r"^中継の列$", "relays"), (r"^列 (\d+) 本、衝突 (\d+) か所.*1 コマ (\d+) 枠.*", r"Compact adder: \1 lines, \2 collisions, N = \3"), (r"^([\d,]+) 世代までに (\d) になる$", r"\2 by gen \1"),
+      (r"^止まった合図を確認（([\d,]+) 世代）$", r"halt signal observed (gen \1)"), (r"^世代（目盛り 1 つ = 1 コマ = ([\d,]+) 世代）$", r"generation (one tick = one frame = \1 generations)")]
+
+
+def en(t):
+    for a, b in TR:
+        if re.match(a, t):
+            return re.sub(a, b, t)
+    assert t.isascii(), "英語の訳がない：" + t
+    return t
+
+
 class Page:
     def __init__(self, w, h):
         self.w, self.h = w, h; self.im = Image.new("RGB", (w * SS, h * SS), BG); self.d = ImageDraw.Draw(self.im)
 
     def text(self, x, y, t, s=15, fill=INK, a="lm"):
+        t = en(t) if EN else t
         self.d.text((x * SS, y * SS), t, font=font(s), fill=fill, anchor=a, stroke_width=2 * SS, stroke_fill=BG)
 
     def line(self, p, col, w=1.0):
