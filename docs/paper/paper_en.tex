@@ -261,6 +261,8 @@ Machine & Input & Final values & Expected & Halt seen & Ships compared\\\midrule
 
 The compiled machines include the instruction-selecting circuit. \textsf{move} starts from 6\,484\,547 cells on input $(1,1)$, \textsf{copy} from 7\,536\,587 and \textsf{double} from 10\,278\,691 on the inputs $(1,0,0)$ and $(1,0)$, and \textsf{multiply} from 10\,543\,973. On input $(A,B,0,0)$, \textsf{multiply} halts with $(0,B,AB,0)$. It contains inner loops that move a value to other counters and restore it; on $(2,1,0,0)$ the outer loop is executed twice.
 
+We also tested the case in which the operation of the halting instruction itself acts after the halt signal. The machine decrements counter~0 and halts if this counter is positive; otherwise it increments counter~1 and halts. Its compiled layout has $N=4\,800$, 356 lines and 355 collisions, and waiting 211\,936 generations after the signal is computed to be sufficient. We ran the inputs $(1,0)$, $(3,0)$ and $(0,0)$ with the method of Section~\ref{sec:u22}. When the signal was seen, at generations 244\,800, 244\,800 and 259\,200, the counters still held the input values. By generations 408\,000, 408\,000 and 411\,200 they held $(0,0)$, $(2,0)$ and $(0,1)$, as expected.
+
 \section{The universal machine U22}\label{sec:u22}
 
 Theorem~\ref{thm:main} applies to every counter machine, and in particular to a universal one. Korec~\cite{korec} gave small universal register machines. We use U22, a machine with 22 instructions and 8 counters obtained by combining instructions of one of them~\cite{ivanov}. It is started with the index of the simulated machine in $R_1$ and the argument of that machine in $R_2$, and the result is in $R_0$ when it halts.
