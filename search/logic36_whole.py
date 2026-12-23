@@ -169,7 +169,7 @@ def counts(b, D, B):
 if __name__ == "__main__":
     o, path, n0, F = sys.argv[1], sys.argv[2], [int(x) for x in sys.argv[3].split(",")], int(sys.argv[4]); out = sys.argv[5] if len(sys.argv) > 5 else None; R.init(o); D = settle(read_layout(path)); t0 = time.time(); B = np.array(module(o)[0].D["block"], np.int64)
     end, log = simulate(D, n0, F); print("論理の計算：終わりの数", end, [(f, r, op, c) for f, r, op, c, st, part in log if op], flush=True)
-    b, T0, G, ev = start(o, D, dict(enumerate(n0))); CT = cull_table(o, D, G, ev); FR = D["N"] * GP; print("列", len(D["L"]), "銃", len(G), "はじめのセル", b.population(), "塊", len(b.id), "1 コマ", FR, "世代", round(time.time() - t0), "秒", flush=True); hist = []; prev = None; halt = [n for n in D["L"] if n[0] == "Z"]
+    b, T0, G, ev = start(o, D, dict(zip(sorted(D["regs"]), n0))); CT = cull_table(o, D, G, ev); FR = D["N"] * GP; print("列", len(D["L"]), "銃", len(G), "はじめのセル", b.population(), "塊", len(b.id), "1 コマ", FR, "世代", round(time.time() - t0), "秒", flush=True); hist = []; prev = None; halt = [n for n in D["L"] if n[0] == "Z"]
     if out:
         ck = out.replace(".json", "_now.npz"); np.save(out.replace(".json", "_start.npy"), b.cells())
         if len(sys.argv) > 6:                                               # 途中から再開する

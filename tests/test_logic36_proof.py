@@ -63,3 +63,8 @@ def test_independent_program():
     assert all(I.parts().values())
     for seed in range(3):
         c = np.argwhere(np.random.default_rng(seed).random((26, 26, 26)) < .25) - 13; assert I.same(I.run(c, 9), run(c, 9, 10**6))
+
+
+def test_simulate_order():
+    """カウンターの番号・型の枠の並び順を変えても、番号がとんでいても、論理の計算は同じ（ファズ試験で見つかった不具合。RESEARCH_LOG 75 節）"""
+    from logic36_logic import read_layout, simulate; D = read_layout(VF.LAYOUTS["move_layout"]); want = simulate(D, [2, 1], 9)[0]; E = dict(D, regs=D["regs"][::-1], pat={o: {n: list(v)[::-1] for n, v in p.items()} for o, p in D["pat"].items()}); assert want == simulate(E, [2, 1], 9)[0] == [0, 3]

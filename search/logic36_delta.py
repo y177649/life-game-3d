@@ -339,7 +339,7 @@ if __name__ == "__main__":
             ev[a].append(ka); ev[c].append(kb)
         T0 = int(min(D["L"][c][1] + P * kb + GP * m for a, ka, c, kb, m in D["kill"] if a == "START")) - 800; z = np.load(sys.argv[6]); b = Board(); b.t = int(z["t"]); b.add(z["c"].astype(np.int64)); hist = [(int(a), [int(x) for x in v]) for a, v in zip(z["ht"], z["hc"])]; prev = hist[-1][1]; print("再開 世代", b.t - T0, hist, flush=True); assert (b.t - T0) % 400 == 0
     else:
-        b, T0, G, ev = start(o, D, dict(enumerate(n0))); hist, prev = [], None; np.save(out.replace(".json", "_start.npy"), b.cells())
+        b, T0, G, ev = start(o, D, dict(zip(sorted(D["regs"]), n0))); hist, prev = [], None; np.save(out.replace(".json", "_start.npy"), b.cells())
     g0 = b.t - T0; CT = cull_table(o, D, G, ev); print("列", len(D["L"]), "銃", len(G), "はじめのセル", b.population(), "塊", len(b.id), "1 コマ", FR, "世代", round(time.time() - t0), "秒", flush=True)
 
     def agree(b):
