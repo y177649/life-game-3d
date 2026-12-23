@@ -21,7 +21,10 @@ W = L.W; LAT = (V(0, 0, 0), V(0, 10, 0)); same = lambda a, b: set(map(tuple, a.t
 
 def run(c, n, cap=12000):
     """n 世代進める。セルが cap 個を超えたら（爆発とみなして）そこで止める。
-    表の大きさはセル数 × 12 を目安にする（足りなければ _run が自分で広げる）"""
+    表の大きさはセル数 × 12 を目安にする（足りなければ _run が自分で広げる）
+    セルの番号（key）は座標が ±2^20 までしか入らないので、超えそうなら原点をずらして計算する（U22 の遠い銃が、違う場所に置かれていた。12月23日）"""
+    if len(c) and np.abs(c).max() >= (1 << 20) - n - 2:
+        o = (c.min(0) + c.max(0)) // 2; assert np.ptp(c, axis=0).max() < (1 << 21) - 2 * n - 8, "広がりが大きすぎて、1 度に計算できない"; return run(c - o, n, cap) + o
     k = key(c)
     while n > 0 and len(k) < cap:
         M = (1 << int(np.ceil(np.log2(len(k) * 12 + 8192)))) - 1

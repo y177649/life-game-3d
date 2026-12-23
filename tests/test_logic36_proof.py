@@ -57,6 +57,13 @@ def test_delta_equals_cluster():
     assert random_boards(1, 0, 12) == 360
 
 
+def test_run_far():
+    """座標が大きい所（±2^20 の前後と、その先）でも、同じ形になる"""
+    c = np.argwhere(np.random.default_rng(1).random((9, 9, 9)) < .25); want = set(map(tuple, run(c, 6, 10**6).tolist())); assert want
+    for o in ([1 << 20, 0, -5], [-(1 << 20), 3, 1 << 20], [-1321730, 2740726, 7], [(1 << 20) - 9] * 3):
+        assert set(map(tuple, (run(c + np.array(o), 6, 10**6) - np.array(o)).tolist())) == want
+
+
 def test_events_equals_cluster():
     """出来事の順の計算（logic36_events）が、無作為な盤面で、前の版（logic36_cluster）と毎歩、全セルで一致する"""
     from logic36_events_check import random_boards
