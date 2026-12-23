@@ -554,8 +554,8 @@ class Events:
             return self.cur[l.node[j]]
         return self.value(l, j, self.done)
 
-    def rows(self, box=None):
-        """時刻 done の塊の全部 (形, 位置)。box = (下の角, 上の角) があれば、位置がその中の塊だけ（飛び去った宇宙船は、いくらでも増えるため）"""
+    def rows(self, box=None, jmax=None):
+        """時刻 done の塊の全部 (形, 位置)。box = (下の角, 上の角) があれば、位置がその中の塊だけ（飛び去った宇宙船は、いくらでも増えるため）。jmax：線ごとの、取り出す j の上限"""
         t = self.done; ph = t % K
         if box is None:
             S, M = [x for x in range(len(self.cur)) if self.ph[x] == ph and self.cur[x]], self.lines
@@ -564,9 +564,11 @@ class Events:
             for l in M:
                 y = sorted(int(l.orb["s"] * v[l.ax]) for v in box); S += [l.node[j] for j in l.slow[bisect.bisect_left(l.slow, 5 * (y[0] // 15 - 5)):bisect.bisect_left(l.slow, 5 * (y[1] // 15 + 5))]]
             S = [x for x in S if self.ph[x] == ph and self.cur[x]]
+        if jmax is not None:
+            S = [x for x in S if not isinstance(self.at[x][0], Line) or self.at[x][1] <= jmax[self.at[x][0].i]]
         out = [np.array([(self.at[x][0], *self.at[x][1]) if not isinstance(self.at[x][0], Line) else (lambda y: (y[0], *y[1]))(self.pos(*self.at[x])) for x in S], np.int64).reshape(-1, 4)]
         for l in M:
-            o = l.orb; J = []; j0, j1 = l.lo, FAR
+            o = l.orb; J = []; j0, j1 = l.lo, FAR if jmax is None else int(jmax[l.i])
             if box is not None:
                 if any(not box[0][d] - 40 <= v <= box[1][d] + 40 for d, v in zip(o["tr"], l.tr)):
                     continue
