@@ -49,6 +49,15 @@ def build(o, D, n0, log=print):
     b.table(); return b, np.concatenate(rows), T0, G, ev
 
 
+def ship_at(E, i, p, near):
+    """宇宙船（形 i、位置 p）がいるか：1 = いる、0 = いない、-1 = どちらでもない（logic36_compare.py と同じ決め方）。
+    ふつうは塊の表を引く。近くに銃や衝突がある所（near）では、ほかの塊とくっついていることがあるので、セルを 1 つずつ見る"""
+    h = E.has(i, p)
+    if h or not near:
+        return h
+    q = np.array(p); x = E.rows((q - 80, q + 80)); has = set(map(tuple, np.concatenate([E.b.shape[y[0]].astype(np.int64) + y[1:] for y in x]).tolist())) if len(x) else set(); c = [tuple(v) in has for v in (E.b.shape[i].astype(np.int64) + q).tolist()]; return 1 if all(c) else 0 if sum(c) < len(c) / 2 else -1
+
+
 def agree(E, D, n0, F, T, G, ev):
     """logic36_compare.py と同じ照合：論理の計算が予想する宇宙船の有無と、盤面を 1 隻ずつ比べる。(食い違い, 比べた数)"""
     ix, S, al = simulate(D, n0, F, T); bad, k = [], 0; w = lambda c: whole(E.b, c)
@@ -62,7 +71,8 @@ def agree(E, D, n0, F, T, G, ev):
         if len(j):
             for q, (i, *p) in zip(j.tolist(), ship_rows(w, D, T, n, S[j]).tolist()):
                 k += 1
-                if E.has(i, p) != int(al[ix[n], q]):
+                want = int(al[ix[n], q]); v = ship_at(E, i, p, (n in G and pos[q] < G[n] + 20) or min(abs(pos[q] - e) for e in ev[n]) < 12)
+                if v != want and (v if v else ship_at(E, i, p, True)) != want:
                     bad.append((n, int(S[q]), round(float(pos[q]), 1), int(al[ix[n], q])))
     return bad, k
 
