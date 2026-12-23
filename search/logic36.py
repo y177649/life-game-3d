@@ -29,6 +29,9 @@ NB = np.array([d for d in itertools.product((-1, 0, 1), repeat=3) if d != (0, 0,
 
 
 def key(c):
+    """セルの番号。座標は ±OFF（約 105 万）の内側だけ。外だと桁があふれて黙って誤るので、必ず止める（端に 1000 マスの余裕）"""
+    if len(c) and max(-int(c.min()), int(c.max())) > OFF - 1000:
+        raise OverflowError(f"座標が大きすぎる：{int(c.min())} 〜 {int(c.max())}")
     return ((c[:, 0] + OFF) << 42) | ((c[:, 1] + OFF) << 21) | (c[:, 2] + OFF)
 
 

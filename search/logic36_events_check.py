@@ -26,7 +26,7 @@ def cells(b, x):
 
 
 def code(c):
-    c = c.astype(np.int64); return np.sort(((c[:, 0] + (1 << 20)) << 42) | ((c[:, 1] + (1 << 20)) << 21) | (c[:, 2] + (1 << 20)))
+    c = c.astype(np.int64); assert not len(c) or np.abs(c).max() < 1 << 20, "座標が大きすぎる"; return np.sort(((c[:, 0] + (1 << 20)) << 42) | ((c[:, 1] + (1 << 20)) << 21) | (c[:, 2] + (1 << 20)))
 
 
 def lack(b, x, c, T, W):

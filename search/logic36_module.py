@@ -22,6 +22,9 @@ W = L.W; LAT = (V(0, 0, 0), V(0, 10, 0)); same = lambda a, b: set(map(tuple, a.t
 def run(c, n, cap=12000):
     """n 世代進める。セルが cap 個を超えたら（爆発とみなして）そこで止める。
     表の大きさはセル数 × 12 を目安にする（足りなければ _run が自分で広げる）"""
+    c = np.asarray(c); o = c.min(0).astype(np.int64) if len(c) and np.abs(c).max() > 1 << 19 else None   # 座標が大きいときは、原点の近くへ移して計算する（あふれるのを防ぐ）
+    if o is not None:
+        return run(c - o, n, cap) + o
     k = key(c)
     while n > 0 and len(k) < cap:
         M = (1 << int(np.ceil(np.log2(len(k) * 12 + 8192)))) - 1
