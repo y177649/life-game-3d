@@ -30,7 +30,7 @@
 The proof has been reviewed only with the help of AI systems and by computer checks. No human expert has verified it yet. Remove this box only after such a review.}}\end{center}
 
 \begin{abstract}
-We study the two-state, outer-totalistic cellular automaton on the cubic lattice with the 26-cell Moore neighbourhood in which a live cell survives with 3 or 6 live neighbours and a dead cell becomes live with exactly 5 (rule \Rule{} in Bays' notation, B5/S36). We describe a construction which, for every counter machine $M$ and every input, computes a pattern with finitely many live cells whose evolution simulates $M$. Since counter machines simulate Turing machines, the rule is Turing complete in the strong sense that no infinite background is needed. Signals are streams of a period-20 spaceship emitted by a period-48 gun. A collision in which one ship survives intact and the other is annihilated yields NOR gates with free fan-out. A counter is a four-cell still life whose position is moved by salvos of ships. The proof combines general lemmas on independence, routing and control with exhaustive computer checks of finitely many local cases. We also ran complete machines generation by generation: an adder started from 1\,792\,009 live cells computes $1+1=2$ and halts, and machines wired by a general compiler, with 6.5 to 10.5 million live cells, compute $1+1$, $2+1$, $3+2$, the doubles of 1 and 2, $1\times2$ and $2\times1$, and halt. A layout of a universal machine with 22 instructions and 8 counters passes the same checks; it has been run at the logic level, but not cell by cell.
+We study the two-state, outer-totalistic cellular automaton on the cubic lattice with the 26-cell Moore neighbourhood in which a live cell survives with 3 or 6 live neighbours and a dead cell becomes live with exactly 5 (rule \Rule{} in Bays' notation, B5/S36). We describe a construction which, for every counter machine $M$ and every input, computes a pattern with finitely many live cells whose evolution simulates $M$. Since counter machines simulate Turing machines, the rule is Turing complete in the strong sense that no infinite background is needed. Signals are streams of a period-20 spaceship emitted by a period-48 gun. A collision in which one ship survives intact and the other is annihilated yields NOR gates with free fan-out. A counter is a four-cell still life whose position is moved by salvos of ships. The proof combines general lemmas on independence, routing and control with exhaustive computer checks of finitely many local cases. We also ran complete machines generation by generation: an adder started from 1\,792\,009 live cells computes $1+1=2$ and halts, and machines wired by a general compiler, with 6.5 to 10.5 million live cells, compute $1+1$, $2+1$, $3+2$, the doubles of 1 and 2, $1\times2$ and $2\times1$, and halt. We also evolved a universal machine with 22 instructions and 8 counters from 460\,819\,402 live cells for about $2.8\times10^8$ generations until it halted; every counter operation and the final values agree with its instruction table.
 \end{abstract}
 
 \noindent\textbf{Keywords:} cellular automata, Game of Life, three dimensions, Turing completeness, counter machines, computer-assisted proof
@@ -214,7 +214,8 @@ Large values, consecutive tests & pass & Lemma~\ref{lem:counter}\\
 Routing residues, 72 cases & all 135\,000 classes realised & Lemma~\ref{lem:route}\\
 Logical formulas of layouts & agree with Section~\ref{sec:control} & Lemma~\ref{lem:checked}\\
 Spacing of components & all layouts pass & Lemma~\ref{lem:checked}\\
-Fast simulator against a separately written one & identical cells in 3 intervals of 1\,200 generations & Section~\ref{sec:runs}\\\bottomrule
+Fast simulator against a separately written one & identical cells in 3 intervals of 1\,200 generations & Section~\ref{sec:runs}\\
+Simulator used for U22 against one advancing every cluster & identical cells & Section~\ref{sec:u22}\\\bottomrule
 \end{tabular}
 \end{table}
 
@@ -236,7 +237,7 @@ U22 (compiled) & 22 & 8 & 76\,800 & 1\,620 & 1\,660\\\bottomrule
 
 \section{Running complete machines}\label{sec:runs}
 
-We evolved complete machines from their finite initial patterns. The only cells removed during a run were ships that had passed their last collision and ships fired backwards, neither of which can meet anything again. At regular intervals the ships on the board, except those in the middle of a collision, were compared one by one with the prediction of the logical formulas. No mismatch remained in any run. In the run of \textsf{copy}, one reported difference was traced to the comparison program, which did not exclude a ship in the middle of a collision with a still life at value~0; the program was corrected, and the two runs of \textsf{multiply} were continued with the corrected program from the boards saved at generation 480\,000.
+We evolved complete machines from their finite initial patterns. The runs of the universal machine are described in Section~\ref{sec:u22}. The only cells removed during the runs of this section were ships that had passed their last collision and ships fired backwards, neither of which can meet anything again. At regular intervals the ships on the board, except those in the middle of a collision, were compared one by one with the prediction of the logical formulas. No mismatch remained in any run. In the run of \textsf{copy}, one reported difference was traced to the comparison program, which did not exclude a ship in the middle of a collision with a still life at value~0; the program was corrected, and the two runs of \textsf{multiply} were continued with the corrected program from the boards saved at generation 480\,000.
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.72\textwidth]{../paper_fig_en/fig4_layout.png}
@@ -298,13 +299,23 @@ $R_1$ & $R_2$ & Instructions & Frames & $\pm1$ operations & Output $R_0$ & Agree
 \end{tabular}
 \end{table}
 
-\paragraph{Cell-level run.} We have not evolved the cells of U22. Its initial pattern is estimated to have about $5\times10^8$ cells, and one frame is $48N=3\,686\,400$ generations. Even the shortest run in Table~\ref{tab:u22} takes 76 frames, or about $2.8\times10^8$ generations.
+\paragraph{Cell-level runs.} We also evolved finite initial patterns of U22 until they halted (Table~\ref{tab:u22cells}). One frame is $48N=3\,686\,400$ generations. The simulator represents ships in free flight by shape and position, and applies the rule, in order of time, only at places where something changes. Which places these are is decided from the positions of the cells alone, without using the wiring. No approximation is made and no ship is removed. At regular intervals the ships on the board were compared with the prediction of the logical formulas. There was no mismatch, and the order and the values of all counter operations agree with the logic-level run. The halt signal was absent at the start, and when halting was observed all 15 slots examined contained a ship.
+
+We tested this simulator as follows. For \textsf{copy} and \textsf{multiply}, all cells agree with boards saved from the runs in Section~\ref{sec:runs}, apart from the ships removed there. For U22, all cells agree with a simulator that advances every cluster at each step, over the first @@GENS@@ generations. We have not compared later boards of U22 cell by cell with another simulator.
+
+\begin{table}[t]\centering\small
+\caption{Cell-level runs of U22. All counters other than $R_1$ and $R_2$ start at~0. ``Halt seen'' has the same meaning as in Table~\ref{tab:runs}. The final values are those of $R_0,\dots,R_7$.}\label{tab:u22cells}
+\begin{tabular}{@{}rrrlrrr@{}}\toprule
+$R_1$ & $R_2$ & Initial cells & Final values & $\pm1$ operations & Halt seen & Ships compared\\\midrule
+\input{rows_u22}
+\end{tabular}
+\end{table}
 
 \section{Limitations and open problems}\label{sec:concl}
 
-The argument depends on computer checks, and an error in the programs would affect the lemmas. The programs, layouts and results are public~\cite{repo} so that others can repeat them. Only small machines have been run in full. The construction is slow: compiled $1+1$ takes about $9\times10^5$ generations until halting was observed.
+The argument depends on computer checks, and an error in the programs would affect the lemmas. The programs, layouts and results are public~\cite{repo} so that others can repeat them. Only finitely many machines have been run in full, on small inputs, and the inputs used for U22 do not make it compute anything of interest. The construction is slow: compiled $1+1$ takes about $9\times10^5$ generations until halting was observed.
 
-Open problems include the following. (1)~Are other three-dimensional rules, such as 4,5/5 and 5,7/6, universal from finitely many cells? (2)~Can a Turing machine be built directly in \Rule, avoiding the slowdown of counter machines? (3)~Can a universal machine be made small enough to be run in full? (4)~How large must $N$ and $T$ in Lemmas~\ref{lem:route} and~\ref{lem:control} really be?
+Open problems include the following. (1)~Are other three-dimensional rules, such as 4,5/5 and 5,7/6, universal from finitely many cells? (2)~Can a Turing machine be built directly in \Rule, avoiding the slowdown of counter machines? (3)~Can a universal machine be made small enough to run on inputs that encode interesting programs? (4)~How large must $N$ and $T$ in Lemmas~\ref{lem:route} and~\ref{lem:control} really be?
 
 \section*{Data and code availability}
 The programs, layouts and results are available at~\cite{repo}, together with a longer version of the proof in Japanese that names the program behind each check. The short verification takes a few minutes. The compact-adder run was made with the program version of commit \texttt{03a86b4} or earlier; later versions place some guns differently, which changes the initial number of cells slightly.

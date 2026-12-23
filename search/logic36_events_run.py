@@ -3,7 +3,7 @@
   1 隻だけで離れている宇宙船は、形を 1 度だけ塊に分けて、位置をずらして使う。箱のすき間が 2n マス以内の部品どうしは、セルを合わせてから塊に分ける。
 usage: python -X utf8 logic36_events_run.py DIR 置き方 same はじめの数,…                   start の作った形と、塊の一覧が同じかを確かめる（小さい機械だけ）
        python -X utf8 logic36_events_run.py DIR 置き方 run はじめの数,… コマの数 記録.json   動かす（コマの数は小数でもよい。1/4 コマごとに、論理の予想と比べる）。
-                                                                                     続けてファイルの名前を書くと、はじめの形をそこに取っておいて、次から使う"""
+                                                                                     続けてファイルの名前を書くと、はじめの形をそこに取っておいて、次から使う。その次の数 k で、照合を k/16 コマごとにする"""
 import json
 import pickle
 import sys
@@ -151,12 +151,12 @@ if __name__ == "__main__":
     if what == "same":
         c, T1, _, _ = start(o, D, n0, log=lambda *a, **k: None); y = lambda b, i, p: sorted((b.shape[j].astype(np.int16).tobytes(), *q) for j, q in zip(i.tolist(), p.tolist())); u, v = y(b, x[:, 0], x[:, 1:]), y(c, c.id, c.pos); print("塊", len(u), len(v), "★ 同じ" if T0 == T1 and u == v else ("違う", len(set(u) ^ set(v))))
         raise SystemExit
-    out = sys.argv[6]; t = time.time(); E = Events(x, b); N = Count(E, D, np.array(module(o)[0].D["block"], np.int64)); F = D["N"] * GP; del x; print("用意", round(time.time() - t, 1), "秒 線", len(E.lines), "点", len(E.cur), flush=True); t = time.time(); end = int(float(sys.argv[5]) * F - T0) // E.n; q = F // 16 // E.n; G = check(o, D)[2]; H = halts(D); tot, seen, i = 0, [], 0; print("止まる列", H, "はじめ", [signal(E, D, h, T0) for h in H] if E.done >= 0 else "", flush=True)
+    out = sys.argv[6]; t = time.time(); E = Events(x, b); N = Count(E, D, np.array(module(o)[0].D["block"], np.int64)); F = D["N"] * GP; del x; print("用意", round(time.time() - t, 1), "秒 線", len(E.lines), "点", len(E.cur), flush=True); t = time.time(); end = int(float(sys.argv[5]) * F - T0) // E.n; q = F // 16 // E.n; ev = int(sys.argv[8]) if len(sys.argv) > 8 else 4; G = check(o, D)[2]; H = halts(D); tot, seen, i = 0, [], 0; print("止まる列", H, "はじめ", [signal(E, D, h, T0) for h in H] if E.done >= 0 else "", flush=True)
     while E.done < end:
         N.run(min(end, (max(E.done, 0) // q + 1) * q)); g = E.done * E.n; h = {x: signal(E, D, x, T0) for x in H}; i += 1
         if any(v[1] for v in h.values()) and not seen:
             seen = [g, h]; print("★ 止まった合図", seen, flush=True)
-        if i % 4 == 0 or E.done >= end or seen and seen[0] == g:
+        if i % ev == 0 or E.done >= end or seen and seen[0] == g:
             t1 = time.time(); bad, k = compare(E, D, n0, int((g + T0) // F) + 3, T0, G); tot += k; t += time.time() - t1; print("照合", k, "隻 不一致", len(bad), bad[:5], round(time.time() - t1, 1), "秒", flush=True); assert not bad
         print("世代", g, "コマ", round((g + T0) / F, 3), "計算", round(time.time() - t, 1), "秒 変化", E.work, "新しい組", E.evals, "点", len(E.cur), "線", len(E.lines), "数", N.hist[-1:], flush=True)
         json.dump(dict(layout=path, start=n0, T0=T0, start_cells=cells, gens=g, frame=round((g + T0) / F, 4), counts=N.hist, compared=tot, mismatches=0, halt=seen, changes=E.work, seconds=round(time.time() - t, 1), program="logic36_events.py"), open(out, "w"))
