@@ -33,6 +33,7 @@ life-game-3d/
 │   ├─ STATUS.md              今の状況
 │   ├─ RESEARCH_LOG.md        経緯の記録
 │   ├─ CLOUD_HANDOFF.md       クラウドのセッションからの引き継ぎ
+│   ├─ LOCAL_STATUS.md        ローカルの PC の状況と、クラウドとの分担
 │   ├─ cloud_results/         分担したクラウドのセッションの結果（double.md：`double` の丸ごとの計算）
 │   ├─ PROOF_TURING.md        3,6/5 のチューリング完全性の証明（人の確認前）
 │   ├─ REVIEW_GUIDE.md        証明を確かめてくれる人への案内
