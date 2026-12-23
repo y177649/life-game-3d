@@ -54,6 +54,8 @@
 
 **先生と学会（12月23日）**：先生が確認中で、学会に出そうと言ってくれている。専門ではないので、新規性の助言は難しそう。先生用のまとめは [TEACHER_SUMMARY.md](TEACHER_SUMMARY.md)。候補は UCNC 2027（締切 3月22日、仮）と AUTOMATA 2027（募集は未確認）。情報処理学会の全国大会は 12月7日に締め切られた。
 
+**完全版の解説動画はできた（12月23日 20時、クラウド）**：`explain_full.mp4`（19 分 1 秒）と、続きだけの `explain_cont.mp4`（4 分 33 秒）。掛け算の場面も入れた。リリースにはまだ置いていない。作り方は RESEARCH_LOG 87 節。下の段落は、作る前の計画。
+
 **次の動画（12月23日、ユーザーの依頼）**：クラウドの万能機械の動画（`logic36_general_*.py`）ができたら、ずんだもんの解説動画（約 15 分、`explain_*.py`）をさらに伸ばし、万能計算機までの**完全版**を作る。台本の足す 4 章は書いた（`explain_script.py` の `EXTRA`・`FULL`。全体で 18.6 分。声と音は `search/results/explain_full/` にできた。足す章の絵のプログラム `explain_full.py` も書き、静止画で確かめた。**残りは書き出しだけ**：電源につないだときに `EXPLAIN=full python -X utf8 explain_video.py results/explain_full results/video/explain_full.mp4`）。U22 の場面は論理の計算から描いたもので、セルから動かした記録ではないことを、台本と画面で言う。音は 48 kHz・ステレオ。
 
 **マージ（12月23日 14時、ユーザーの指示）**：PR 11 と 12 を `main` に入れた（PR 12 は行き先を `module3` から `main` に変えた）。リリースの `film_1plus1.mp4` は、作り直した版に差し替えた。
