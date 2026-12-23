@@ -13,7 +13,7 @@ from logic36_whole import counts, cull, cull_table, start
 
 if __name__ == "__main__":
     o, path, n0, T, out = sys.argv[1], sys.argv[2], [int(x) for x in sys.argv[3].split(",")], int(sys.argv[4]), sys.argv[5]; W = [tuple(map(int, x.split("-"))) for x in sys.argv[6:]]; R.init(o); D = read_layout(path); B = np.array(module(o)[0].D["block"], np.int64)
-    b, T0, G, ev = start(o, D, dict(enumerate(n0))); CT = cull_table(o, D, G, ev); base = [np.array(D["base"][r][0]) + B.min(0) for r in sorted(D["base"])]; F, C, N = [], [], []; t0 = time.time()
+    b, T0, G, ev = start(o, D, dict(zip(sorted(D["regs"]), n0))); CT = cull_table(o, D, G, ev); base = [np.array(D["base"][r][0]) + B.min(0) for r in sorted(D["base"])]; F, C, N = [], [], []; t0 = time.time()
     while b.t <= T0 + T:
         g = b.t - T0
         if g % 400 < b.n:
