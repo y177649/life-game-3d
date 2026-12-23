@@ -10,6 +10,8 @@ from logic36_layout_proof import check
 from logic36_logic import read_layout, simulate
 from logic36_whole import at
 
+HIT = (2.6, 3)                                                             # 0 の判定の列 T の宇宙船が、数 0 の静物にぶつかり始めてから（この場所ではじめて形が変わる）、論理の計算が消えたとみなす場所まで。衝突の途中なので比べない
+
 
 def compare(o, D, n0, F, T, c, G=None):
     """戻り値：{列: [(枠, 場所, 予想, 実際)]}（食い違いだけ）、比べた数"""
@@ -21,7 +23,7 @@ def compare(o, D, n0, F, T, c, G=None):
             continue
         pos = (T - l[1] - GP * S) / P; lo = G[n] + 4 if n != "START" else -10**9
         for j in np.flatnonzero((pos > lo) & (pos < max(ev[n]) + 4)):
-            if min(abs(pos[j] - e - 1) for e in ev[n]) < 3.5:                # 衝突の途中は比べない
+            if min(abs(pos[j] - e - 1) for e in ev[n]) < 3.5 or n[:2] == "T." and HIT[0] - 1e-6 < pos[j] < HIT[1]:      # 衝突の途中は比べない
                 continue
             x = [tuple(v) in has for v in at(l, S[j], T).tolist()]; k += 1; v = 1 if all(x) else 0 if sum(x) < len(x) / 2 else -1
             if v != int(al[ix[n], j]):

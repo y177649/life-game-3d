@@ -4,7 +4,8 @@
   48 世代ぶん（12 個）の盤面を持っておき、違う塊と、それと（どちらかの盤面で）つながる塊だけを調べる。組の計算と塊の分け方は Board と同じ関数・同じ表を使う。
 範囲の外の宇宙船を除く cull は、logic36_whole.py と同じ 400 世代ごとにかけ、除いた塊も「48 世代前と違う塊」に入れる。毎回かけると、境目をまたぐ宇宙船の切れ方が変わり、logic36_whole.py と全部のセルでは一致しなかった（12月23日）。
 比べる：python logic36_delta_check.py
-usage: logic36_whole.py と同じ：python -X utf8 logic36_delta.py DIR 置き方 はじめの数,… コマの数 記録.json [再開する途中の形.npz]"""
+usage: logic36_whole.py と同じ：python -X utf8 logic36_delta.py DIR 置き方 はじめの数,… コマの数 記録.json [再開する途中の形.npz]
+再開すると、照合した数は、途中の形に書いてある数から続ける（書いていない古い形なら、環境変数 COMPARED で渡す）"""
 import hashlib
 import json
 import os
@@ -17,6 +18,7 @@ import numpy as np
 import logic36_r110 as R
 from logic36 import GP, P
 from logic36_cluster import Board
+from logic36_compare import HIT
 from logic36_logic import read_layout, simulate
 from logic36_module import run
 from logic36_whole import at, counts, cull_table, start
@@ -317,7 +319,7 @@ def compare_fast(o, D, n0, F, T, c, G):
             continue
         pos = (T - l[1] - GP * S) / P; lo = G[n] + 4 if n != "START" else -10**9
         for j in np.flatnonzero((pos > lo) & (pos < max(ev[n]) + 4)):
-            if min(abs(pos[j] - e - 1) for e in ev[n]) < 3.5:                # 衝突の途中は比べない
+            if min(abs(pos[j] - e - 1) for e in ev[n]) < 3.5 or n[:2] == "T." and HIT[0] - 1e-6 < pos[j] < HIT[1]:                # 衝突の途中は比べない
                 continue
             x = at(l, S[j], T); who.append((n, j, float(pos[j]), len(x))); xs.append(x)
     x = np.concatenate(xs); y = code(x); inside = ((x >= lo_) & (x < lo_ + dim)).all(1); i = np.minimum(np.searchsorted(K, y), len(K) - 1); hit = np.r_[0, np.cumsum(inside & (K[i] == y))]; e = 0
@@ -350,9 +352,9 @@ if __name__ == "__main__":
 
     def save(b):
         """書きかけのファイルを見張りが読まないよう、別の名前で書いてから置きかえる"""
-        np.savez_compressed(ck + ".tmp.npz", t=b.t, c=b.cells().astype(np.int32), ht=[a for a, _ in hist], hc=[v for _, v in hist]); os.replace(ck + ".tmp.npz", ck)
+        np.savez_compressed(ck + ".tmp.npz", t=b.t, c=b.cells().astype(np.int32), ht=[a for a, _ in hist], hc=[v for _, v in hist], n=tot); os.replace(ck + ".tmp.npz", ck)
         json.dump(dict(layout=path, start=n0, T0=T0, first=g0, gens=int(b.t - T0), counts=hist, logic=end, cells=b.population(), compared=tot, mismatches=0), open(out + ".tmp", "w")); os.replace(out + ".tmp", out)
-    print("はじめの形の照合 ★ 一致", agree(b), "隻", flush=True); tot = 0; d = Delta(b, CT); print("48 世代ぶんの盤面の用意", round(time.time() - t0), "秒", flush=True)
+    print("はじめの形の照合 ★ 一致", agree(b), "隻", flush=True); tot = int(z["n"]) if len(sys.argv) > 6 and "n" in z else int(os.environ.get("COMPARED", 0)); d = Delta(b, CT); print("48 世代ぶんの盤面の用意", round(time.time() - t0), "秒", flush=True)
     while d.t < T0 + FR * F:
         d.step(); g = d.t - T0
         if g % 400 == 0:
