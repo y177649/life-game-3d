@@ -18,7 +18,7 @@
 |---|---|---|---|
 | まとめ役 | `move` の 2+1・3+2・1+1、証明と文書の直し、A・B の結果の取り込み、ローカルとの連絡 | `claude/sleepy-knuth-th8b5u` | `session_01AupAnp3kVk7zpmcrdFhM4D` |
 | A | 最新版での `logic36_verify.py long` を並列に通す | `claude/cloud-verify-long` | `session_01AupAnp96i9hz4RtDmRfpw7` |
-| B | `double` の 1→2 と 0 を丸ごと動かす。計算の高速化も試す | `claude/cloud-double` | `session_01AupAnnHVvJ4qBFfPL1Cxcr` |
+| B | `double`（済み）と計算の高速化（済み）。次は、カウンター 3 個以上の機械を丸ごと動かす | `claude/cloud-double` | `session_01AupAnnHVvJ4qBFfPL1Cxcr` |
 
 A と B はまとめ役へ `send_message` を送れない（信頼できる端末の確認が要るため）ので、報告は各ブランチの `docs/cloud_results/` に書く。ローカルが取り込むのは、まとめ役のブランチだけでよい。
 
@@ -32,6 +32,7 @@ A と B はまとめ役へ `send_message` を送れない（信頼できる端�
 | `move` の 3+2（予想 [0,5]） | まとめ役 | 計算中。[1,4] まで進んだ。照合はすべて一致 |
 | `move` の 1+1 を速い版でやり直す | まとめ役 | 済み。前の記録と同じ結果で、止まった合図も確認 |
 | `double` の 1→2 | B | 済み。[0,2]、止まった合図も確認（[cloud_results/double.md](cloud_results/double.md)） |
+| カウンター 3 個の「写す」機械と、掛け算の機械（4 個）を丸ごと動かす。U22 を動かせるかの見積もり | B | 12時10分ごろに頼んだ。結果は `docs/cloud_results/more_machines.md`（B のブランチ） |
 | `double` の 0 | B | 済み。[0,0] で、止まった合図も確認 |
 | `logic36_verify.py long`（10 回目の査読で足した検査を含む版 a173a34） | A | 済み。49 項目すべて合格（[cloud_results/verify_long.md](cloud_results/verify_long.md)）。最後の版での通しは、下の行 |
 | 配線の独立実装、無作為試験 | まとめ役 | 済み。誤りは見つからなかった（RESEARCH_LOG 75 節） |
