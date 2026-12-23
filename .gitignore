@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 search/results/
 search/runs/logic36_parts/gunlib.pkl
+# 論文の著者の情報（公開リポジトリに入れない）
+docs/paper/author_*.tex

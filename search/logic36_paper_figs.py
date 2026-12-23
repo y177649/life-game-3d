@@ -14,7 +14,7 @@ import logic36_r110 as R
 from logic36 import GP, P
 from logic36_circuit import SH, V, X, Z
 from logic36_compile import module
-from logic36_layout_proof import check
+from logic36_layout_proof import check, settle
 from logic36_logic import read_layout
 
 EN = os.environ.get("FIG_LANG") == "en"                                    # 英語の論文の図は FIG_LANG=en で作る
@@ -29,8 +29,8 @@ font = lambda s: ImageFont.truetype(FONT, int(s * SS))
 TR = [(r"^(\d+) マス$", r"\1 sites"), (r"^(\d+) 世代　(\d+) セル$", r"gen \1: \2 cells"), (r"^(\d+) 世代$", r"gen \1"), (r"^(\d+) 世代：ぶつかる前$", r"gen \1: before"), (r"^(\d+) 世代：ぶつかる途中$", r"gen \1: during"),
       (r"^(\d+) 世代：ぶつかったあと$", r"gen \1: after"), (r"^消す側の宇宙船が「いる」.*", "Killer present: the victim is destroyed"), (r"^消す側の宇宙船が「いない」.*", "Killer absent: the victim passes"), (r"^消す側$", "killer"), (r"^消される側$", "victim"),
       (r"^衝突でくずれたセル$", "debris of the collision"), (r"^はじめ：数 0$", "start: value 0"), (r"^1 隻目が近づく$", "first ship arrives"), (r"^途中$", "in progress"), (r"^終わり：数 1$", "end: value 1"), (r"^第 (\d+) 世代$", r"gen \1"),
-      (r"^静物（4 セル）$", "still life"), (r"^宇宙船と、反応の途中のセル$", "ships and reacting cells"), (r"^カウンター (\d)$", r"counter \1"), (r"^軸の長さ = 3000 マス$", "axis length = 3000 sites"), (r"^論理とカウンターの入り口の列$", "logic lines and counter inputs"),
-      (r"^中継の列$", "relays"), (r"^列 (\d+) 本、衝突 (\d+) か所.*1 コマ (\d+) 枠.*", r"Compact adder: \1 lines, \2 collisions, N = \3"), (r"^([\d,]+) 世代までに (\d) になる$", r"\2 by gen \1"),
+      (r"^静物（4 セル）$", "still life"), (r"^宇宙船と、反応の途中のセル$", "ships and reacting cells"), (r"^カウンター (\d)$", r"counter \1"), (r"^軸の長さ = (\d+) マス$", r"axis length = \1 sites"), (r"^論理とカウンターの入り口の列$", "logic lines and counter inputs"),
+      (r"^中継の列$", "relays"), (r"^列 (\d+) 本、衝突 (\d+) か所（万能機械 U22、1 コマ (\d+) 枠.*", r"Universal machine U22: \1 lines, \2 collisions, N = \3"), (r"^列 (\d+) 本、衝突 (\d+) か所.*1 コマ (\d+) 枠.*", r"Compact adder: \1 lines, \2 collisions, N = \3"), (r"^([\d,]+) 世代までに (\d) になる$", r"\2 by gen \1"),
       (r"^止まった合図を確認（([\d,]+) 世代）$", r"halt signal observed (gen \1)"), (r"^世代（目盛り 1 つ = 1 コマ = ([\d,]+) 世代）$", r"generation (one tick = one frame = \1 generations)")]
 
 
@@ -135,26 +135,29 @@ def salvo(o):
         open(f"runs/logic_3-6-5_machine_{nm}.rle3", "w", encoding="utf8", newline="\n").write(t); print(nm, len(on), "隻", len(c), "セル", np.ptp(c, axis=0) + 1)
 
 
-def fig4(o):
-    """小さな機械の配置。銃から、その列の最後の衝突までを線で描く"""
-    D = read_layout("runs/logic_3-6-5_addmachine_layout.json.gz"); L = D["L"]; bad, st, G = check(o, D); assert not bad; ev = {n: [] for n in L}; pg = Page(1080, 860); seg = []
+def fig4(o, big=False):
+    """小さな機械（big なら万能機械 U22）の配置。銃から、その列の最後の衝突までを線で描く"""
+    D = read_layout("runs/logic_3-6-5_u22_layout.json.gz" if big else "runs/logic_3-6-5_addmachine_layout.json.gz"); D = settle(D) if big else D; L = D["L"]; ax = 200000 if big else 3000; bad, st, G = check(o, D); assert not bad; ev = {n: [] for n in L}; pg = Page(1080, 860); seg = []
     for a, ka, b, kb, m in D["kill"]:
         ev[a].append(ka); ev[b].append(kb)
     for n, l in L.items():
         if n in G and n != "START" and ev[n]:
             cl = 0 if n[0] == "r" or n[0] == "g" else 1; k0, k1 = G[n], max(ev[n]); seg.append((cl, np.array(l[2]) + 15 * k0 * V(*l[0]), np.array(l[2]) + 15 * k1 * V(*l[0])))
-    pts = np.array([p for s in seg for p in s[1:]]); c0 = (pts.min(0) + pts.max(0)) / 2; pr, to = cam(c0, .65, .5, .031, 462, 370); u = pr(pts); print("紙の範囲", u.min(0), u.max(0), st)
+    pts = np.array([p for s in seg for p in s[1:]]); c0 = (pts.min(0) + pts.max(0)) / 2; pr, to = cam(c0, .65, .5, 1. if big else .031, 462, 370); u = pr(pts)
+    if big:                                                                  # 紙に入る大きさに合わせる
+        k = min(820 / np.ptp(u[:, 0]), 690 / np.ptp(u[:, 1])); q = pr([c0])[0]; pr, to = cam(c0, .65, .5, k, 470 - k * ((u[:, 0].min() + u[:, 0].max()) / 2 - q[0]), 430 - k * ((u[:, 1].min() + u[:, 1].max()) / 2 - q[1])); u = pr(pts)
+    print("紙の範囲", u.min(0), u.max(0), st)
     for cl, a, b in sorted(seg, key=lambda x: x[0]):
-        q = pr([a, b]); pg.line([tuple(v) for v in q], (BLUE if cl else (178, 177, 170)), 1.6 if cl else .9)
+        q = pr([a, b]); pg.line([tuple(v) for v in q], (BLUE if cl else (178, 177, 170)), (.9 if big else 1.6) if cl else .4 if big else .9)
     for r, (q, t) in D["base"].items():
-        x, y = pr([q])[0]; pg.d.ellipse([(x - 7) * SS, (y - 7) * SS, (x + 7) * SS, (y + 7) * SS], fill=AQUA, outline=INK, width=SS); pg.text(x + 12, y, f"カウンター {r}", 16)
+        x, y = pr([q])[0]; pg.d.ellipse([(x - 7) * SS, (y - 7) * SS, (x + 7) * SS, (y + 7) * SS], fill=AQUA, outline=INK, width=SS); big or pg.text(x + 12, y, f"カウンター {r}", 16)
     b = np.array([930, 160])
     for d, n in ((V(1, 0, 0), "x"), (V(0, 1, 0), "y"), (V(0, 0, 1), "z")):
-        w = pr([c0 + 3000 * d])[0] - pr([c0])[0]; pg.line([tuple(b), tuple(b + w)], SUB, 1.5); pg.text(*(b + w * 1.18), n, 14, SUB, "mm")
-    pg.text(930, 40, "軸の長さ = 3000 マス", 13, SUB, "mm"); x = 30
+        w = pr([c0 + ax * d])[0] - pr([c0])[0]; pg.line([tuple(b), tuple(b + w)], SUB, 1.5); pg.text(*(b + w * 1.18), n, 14, SUB, "mm")
+    pg.text(930, 40, f"軸の長さ = {ax} マス", 13, SUB, "mm"); x = 30
     for c, n in ((BLUE, "論理とカウンターの入り口の列"), ((178, 177, 170), "中継の列")):
         pg.line([(x, 830), (x + 24, 830)], c, 3); pg.text(x + 32, 830, n, 14, SUB); x += 280
-    pg.text(30, 30, f"列 {st['列']} 本、衝突 {st['衝突']} か所（「数を足して止まる」機械、1 コマ {D['N']} 枠）", 17); pg.save("fig4_layout.png")
+    pg.text(30, 30, f"列 {st['列']} 本、衝突 {st['衝突']} か所（{'万能機械 U22' if big else '「数を足して止まる」機械'}、1 コマ {D['N']} 枠）", 17); pg.save("fig6_u22.png" if big else "fig4_layout.png")
 
 
 def fig5():
@@ -176,7 +179,7 @@ def fig5():
 
 
 if __name__ == "__main__":
-    o = sys.argv[1]; R.init(o); w = set(sys.argv[2].split(",")) if len(sys.argv) > 2 else set("12345")
-    for n, f in (("1", fig1), ("2", fig2), ("3", lambda: fig3(o)), ("4", lambda: fig4(o)), ("5", fig5)):
+    o = sys.argv[1]; R.init(o); w = set(sys.argv[2].split(",")) if len(sys.argv) > 2 else set("123456")
+    for n, f in (("1", fig1), ("2", fig2), ("3", lambda: fig3(o)), ("4", lambda: fig4(o)), ("5", fig5), ("6", lambda: fig4(o, True))):
         if n in w:
             f()

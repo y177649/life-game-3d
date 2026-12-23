@@ -8,6 +8,7 @@
 \emergencystretch=1.5em
 \newtheorem{theorem}{Theorem}
 \newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
 \theoremstyle{definition}
 \newtheorem{definition}{Definition}
 \theoremstyle{remark}
@@ -16,7 +17,10 @@
 \newcommand{\pf}{\emph{Proof outline.}\ }
 
 \title{Finite-Pattern Counter Machines in the\\ Three-Dimensional Life-like Rule B5/S36}
-\author{[Author name]\\ {\normalsize [Affiliation]}\\ {\normalsize [e-mail]}}
+% Author data live in author_en.tex, which is kept out of the public repository.
+\newcommand{\AuthorName}{[Author name]}\newcommand{\AuthorAff}{[Affiliation]}\newcommand{\AuthorMail}{[e-mail]}
+\InputIfFileExists{author_en}{}{}
+\author{\AuthorName\\ {\normalsize \AuthorAff}\\ {\normalsize \AuthorMail}}
 \date{Draft, 23 December 2026}
 
 \begin{document}
@@ -26,7 +30,7 @@
 The proof has been reviewed only with the help of AI systems and by computer checks. No human expert has verified it yet. Remove this box only after such a review.}}\end{center}
 
 \begin{abstract}
-We study the two-state, outer-totalistic cellular automaton on the cubic lattice with the 26-cell Moore neighbourhood in which a live cell survives with 3 or 6 live neighbours and a dead cell becomes live with exactly 5 (rule \Rule{} in Bays' notation, B5/S36). We describe a construction which, for every counter machine $M$ and every input, computes a pattern with finitely many live cells whose evolution simulates $M$. Since counter machines simulate Turing machines, the rule is Turing complete in the strong sense that no infinite background is needed. Signals are streams of a period-20 spaceship emitted by a period-48 gun. A collision in which one ship survives intact and the other is annihilated yields NOR gates with free fan-out. A counter is a four-cell still life whose position is moved by salvos of ships. The proof combines general lemmas on independence, routing and control with exhaustive computer checks of finitely many local cases. We also ran complete machines generation by generation: an adder started from 1\,792\,009 live cells computes $1+1=2$ and halts, and machines wired by a general compiler, with 6.5 to 10.3 million live cells, compute $1+1$, $2+1$, $3+2$ and the doubling of 1, and halt.
+We study the two-state, outer-totalistic cellular automaton on the cubic lattice with the 26-cell Moore neighbourhood in which a live cell survives with 3 or 6 live neighbours and a dead cell becomes live with exactly 5 (rule \Rule{} in Bays' notation, B5/S36). We describe a construction which, for every counter machine $M$ and every input, computes a pattern with finitely many live cells whose evolution simulates $M$. Since counter machines simulate Turing machines, the rule is Turing complete in the strong sense that no infinite background is needed. Signals are streams of a period-20 spaceship emitted by a period-48 gun. A collision in which one ship survives intact and the other is annihilated yields NOR gates with free fan-out. A counter is a four-cell still life whose position is moved by salvos of ships. The proof combines general lemmas on independence, routing and control with exhaustive computer checks of finitely many local cases. We also ran complete machines generation by generation: an adder started from 1\,792\,009 live cells computes $1+1=2$ and halts, and machines wired by a general compiler, with 6.5 to 10.3 million live cells, compute $1+1$, $2+1$, $3+2$ and the doubling of 1, and halt. A layout of a universal machine with 22 instructions and 8 counters passes the same checks; it has been run at the logic level, but not cell by cell.
 \end{abstract}
 
 \noindent\textbf{Keywords:} cellular automata, Game of Life, three dimensions, Turing completeness, counter machines, computer-assisted proof
@@ -37,7 +41,7 @@ Conway's Game of Life is computationally universal. The classical argument encod
 
 Bays~\cite{bays87} searched for three-dimensional analogues of Life and proposed the rules 4,5/5 and 5,6,7/6. He expected native guns to be hard to find, but noted that any gun in three dimensions would open the way to building purposeful patterns. The rule \Rule{} studied here is one of the many rules listed in his later note~\cite{bays06}.
 
-\paragraph{Contribution.} We give a construction that turns every counter machine and input into a \emph{finite} pattern of rule \Rule{} that simulates it (Theorem~\ref{thm:main}). The conditions of Durand and R\'oka are fixed explicitly in Table~\ref{tab:sim}. The local cases are checked exhaustively by computer, and complete machines have been run (Section~\ref{sec:runs}).
+\paragraph{Contribution.} We give a construction that turns every counter machine and input into a \emph{finite} pattern of rule \Rule{} that simulates it (Theorem~\ref{thm:main}). The conditions of Durand and R\'oka are fixed explicitly in Table~\ref{tab:sim}. The local cases are checked exhaustively by computer, and complete machines have been run (Section~\ref{sec:runs}). We also lay out a universal machine with 22 instructions and test its circuit at the logic level (Section~\ref{sec:u22}).
 
 \paragraph{Related work.}
 \emph{Infinite backgrounds.} In 5,6,7/6, Bays' ``time--space barrier'' confines a copy of two-dimensional Life between periodic walls~\cite{bays87}, and the same idea works for 5,7/6. These rules therefore inherit the universality of Life if infinitely many live cells are allowed. Imai, Oroji and Kubota~\cite{imai} exhibit candidates for weak universality, via rule~110~\cite{cook}, in a three-dimensional Larger-than-Life rule of radius~4.
@@ -214,7 +218,7 @@ Fast simulator against a separately written one & identical cells in 3 intervals
 \end{tabular}
 \end{table}
 
-A compiler turns an instruction table into a layout. Table~\ref{tab:layouts} gives the sizes. U22 is a universal machine with 22 instructions derived from Korec~\cite{korec}. Its table was taken from~\cite{ivanov,alhazov}, with one misprint, common to both, corrected against~\cite{korec}. Theorem~\ref{thm:main} does not depend on this table. The layout of U22 passes the checks, but the machine has not been run.
+A compiler turns an instruction table into a layout. Table~\ref{tab:layouts} gives the sizes. U22 is a universal machine with 22 instructions derived from Korec~\cite{korec} (Section~\ref{sec:u22}). Its table was taken from~\cite{ivanov,alhazov}, with one misprint, common to both, corrected against~\cite{korec}. Theorem~\ref{thm:main} does not depend on this table.
 
 \begin{table}[t]\centering\small
 \caption{Layouts that pass the checks.}\label{tab:layouts}
@@ -254,6 +258,46 @@ Machine & Input & Final values & Expected & Halt seen & Ships compared\\\midrule
 \end{table}
 
 The compiled machines include the instruction-selecting circuit. \textsf{move} starts from 6\,484\,547 cells on input $(1,1)$, \textsf{copy} from 7\,536\,587 and \textsf{double} from 10\,278\,691 on the inputs $(1,0,0)$ and $(1,0)$.
+
+\section{The universal machine U22}\label{sec:u22}
+
+Theorem~\ref{thm:main} applies to every counter machine, and in particular to a universal one. Korec~\cite{korec} gave small universal register machines. We use U22, a machine with 22 instructions and 8 counters obtained by combining instructions of one of them~\cite{ivanov}. It is started with the index of the simulated machine in $R_1$ and the argument of that machine in $R_2$, and the result is in $R_0$ when it halts.
+
+\begin{corollary}[Universality]\label{cor:univ}
+Let $\varphi_0,\varphi_1,\ldots$ be an enumeration of the unary partial recursive functions. There is a computable function $g$ such that the following holds for all $x,y$. The finite pattern of U22 with $R_1=g(x)$, $R_2=y$ and all other counters $0$ gives the halt signal if and only if $\varphi_x(y)$ is defined, and then the output in $R_0$ is $\varphi_x(y)$. These patterns differ only in the heights of two still lifes.
+\end{corollary}
+
+\begin{proof}
+U22 is strongly universal~\cite{korec,ivanov}: there is a computable $g$ with $\varphi_x(y)=\Phi_{\mathrm{U22}}(g(x),y)$. Apply Theorem~\ref{thm:main}. Only the heights of the still lifes depend on the input (Table~\ref{tab:sim}).
+\end{proof}
+
+Unlike Theorem~\ref{thm:main}, this corollary also depends on the correctness of the instruction table of U22. Any other strongly universal counter machine gives a corollary of the same form.
+
+Hence a program can be supplied as the height of a still life, without changing any gun or line. Since the halting problem is undecidable, there is no algorithm that decides, for a given finite pattern, whether a ship ever passes one of finitely many given places.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.72\textwidth]{../paper_fig_en/fig6_u22.png}
+\caption{The layout of the universal machine U22. Each segment is a line from its gun to its last collision. Green dots are the 8 counters. Lines inside the counters and \textsc{start} are omitted.}\label{fig:u22}
+\end{figure}
+
+\paragraph{Layout.} Figure~\ref{fig:u22} shows the layout of U22 produced by the compiler. It has 1\,620 lines and 1\,660 collisions, and it passes the checks of the logical formulas and of the spacing in Section~\ref{sec:checks}. By Lemma~\ref{lem:checked} it simulates U22.
+
+\paragraph{Logic-level runs.} We ran the circuit of this layout until it halted, tracking only which slots are occupied and not the cells. For all six inputs in Table~\ref{tab:u22}, the order of the increments and decrements and the final values of all 8 counters agree with a direct execution of the instruction table. Each input uses 17 of the 22 instructions. These runs test the wiring; the programs with such small indices do nothing of interest.
+
+\begin{table}[t]\centering\small
+\caption{Logic-level runs of the circuit of U22. The last column states that the order of the $\pm1$ operations and the final values agree with the instruction table.}\label{tab:u22}
+\begin{tabular}{@{}rrrrrrc@{}}\toprule
+$R_1$ & $R_2$ & Instructions & Frames & $\pm1$ operations & Output $R_0$ & Agree\\\midrule
+1 & 0 & 57 & 76 & 41 & 0 & \checkmark\\
+1 & 1 & 57 & 76 & 41 & 0 & \checkmark\\
+1 & 2 & 57 & 76 & 41 & 0 & \checkmark\\
+1 & 3 & 57 & 76 & 41 & 0 & \checkmark\\
+5 & 2 & 218 & 307 & 182 & 0 & \checkmark\\
+7 & 3 & 223 & 314 & 185 & 0 & \checkmark\\\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Cell-level run.} We have not evolved the cells of U22. Its initial pattern is estimated to have about $5\times10^8$ cells, and one frame is $48N=3\,686\,400$ generations. Even the shortest run in Table~\ref{tab:u22} takes 76 frames, or about $2.8\times10^8$ generations.
 
 \section{Limitations and open problems}\label{sec:concl}
 
