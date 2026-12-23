@@ -37,6 +37,7 @@ life-game-3d/
 │   ├─ cloud_results/         分担したクラウドのセッションの結果（double.md：`double` の丸ごとの計算）
 │   ├─ PROOF_TURING.md        3,6/5 のチューリング完全性の証明（人の確認前）
 │   ├─ REVIEW_GUIDE.md        証明を確かめてくれる人への案内
+│   ├─ TEACHER_SUMMARY.md     先生用の 2 ページのまとめ（新規性、発表先の候補、AI の関わり）
 │   ├─ PAPER_DRAFT.md         日本語の論文の下書き
 │   ├─ SUMMARY_EN.md          英語の要約（未投稿）
 │   ├─ VIDEO_DESCRIPTION.md   解説動画の説明文の下書き
