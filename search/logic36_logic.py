@@ -47,8 +47,8 @@ def phases(D):
 
 
 def simulate(D, start, F, until=None):
-    """until：この時刻までに起きた衝突だけを処理して、(列の番号, 枠の一覧, 宇宙船の有無) を返す。枠の番号は、詰めた番号（コマ × K + φ の順番）で持つ。時刻は本当の枠から出す"""
-    N0, L = D["N"], D["L"]; PH = phases(D); N = len(PH); real = lambda i: N0 * np.floor_divide(i, N) + PH[np.mod(i, N)]; pos = {int(v): i for i, v in enumerate(PH)}; nm = list(L); ix = {n: i for i, n in enumerate(nm)}; lo, hi = -3 * N, N * F; alive = np.ones((len(nm), hi - lo), bool); S = np.arange(lo, hi); f0 = {"+": 1, "-": -1}
+    """start：はじめの数を、カウンターの番号の小さい順に並べたもの。終わりの数も同じ順。until：この時刻までに起きた衝突だけを処理して、(列の番号, 枠の一覧, 宇宙船の有無) を返す。枠の番号は、詰めた番号（コマ × K + φ の順番）で持つ。時刻は本当の枠から出す"""
+    N0, L, regs = D["N"], D["L"], sorted(D["regs"]); PH = phases(D); N = len(PH); real = lambda i: N0 * np.floor_divide(i, N) + PH[np.mod(i, N)]; pos = {int(v): i for i, v in enumerate(PH)}; nm = list(L); ix = {n: i for i, n in enumerate(nm)}; lo, hi = -3 * N, N * F; alive = np.ones((len(nm), hi - lo), bool); S = np.arange(lo, hi); f0 = {"+": 1, "-": -1}
     for n in nm:                                                            # 型の輪は、前からずっと型を持っている（1 周目だけ直接入れる）
         if n[0] == "R" and n[1] != "'":
             alive[ix[n], :N] = np.isin(PH, np.array(D["pat"][n[-1]][n[1:-1]]) + OPW)
@@ -56,8 +56,8 @@ def simulate(D, start, F, until=None):
     E = []
     for a, ka, b, kb, m in D["kill"]:
         t = L[b][1] + GP * real(S) + P * kb; E.append(np.c_[t, np.full(len(S), ix[a]), np.full(len(S), ix[b]), S, np.full(len(S), m // N0 * N)])
-    tl = np.array([ix[f"T.{r}"] for r in D["regs"]])
-    for i, r in enumerate(D["regs"]):
+    tl = np.array([ix[f"T.{r}"] for r in regs])
+    for i, r in enumerate(regs):
         E.append(np.c_[L[f"T.{r}"][1] + GP * real(S) + P * 3, np.full(len(S), -1), np.full(len(S), i), S, np.zeros(len(S), int)])
     E = np.concatenate(E); E = E[np.argsort(E[:, 0], kind="stable")]; cnt = np.array(start, np.int64)
     # ±1 は、入り口の空きの枠がそろってから数を変える。入り口は上流で決まるので、1 コマずつ進めて調べる
@@ -67,15 +67,15 @@ def simulate(D, start, F, until=None):
         nonlocal p
         q = int(np.searchsorted(E[:, 0], upto)); go(E[p:q, 1:], alive, lo, cnt, tl, hit); p = q
     for f in range(-2, F):
-        for i, r in enumerate(D["regs"]):
+        for i, r in enumerate(regs):
             pend.append((L[f"T.{r}"][1] + GP * (N0 * f + OPW + CLEAR + 30), i, r, f))   # コマ f の ±1 が終わる時刻
-    for r in D["regs"]:                                                     # この時刻には、入り口の列を消す衝突がコマ f の型の分まで済んでいる
+    for r in regs:                                                          # この時刻には、入り口の列を消す衝突がコマ f の型の分まで済んでいる
         assert all(kb < 0 for a, ka, b, kb, m in D["kill"] if b[-len(r_ := f".{r}"):] == r_ and b[0] in "TAW")
     for t, i, r, f in sorted(pend):
         if until is not None and t > until:
             break
         run(t); a, b = N * f - lo, N * (f + 1) - lo; gap = {n: tuple(np.flatnonzero(~alive[ix[f"{n}.{r}"], a:b]).tolist()) for n in INS}
-        op = [o for o, pt in D["pat"].items() if all(gap[n] == tuple(pos[x + OPW] for x in pt[n]) for n in INS)] if any(gap.values()) else [""]
+        op = [o for o, pt in D["pat"].items() if all(gap[n] == tuple(sorted(pos[x + OPW] for x in pt[n])) for n in INS)] if any(gap.values()) else [""]
         if len(op) != 1:
             raise RuntimeError(f"コマ {f} カウンター {r}：型と違う空き {({n: g[:6] for n, g in gap.items()})}")
         if op[0]:
@@ -91,7 +91,7 @@ def simulate(D, start, F, until=None):
     for i, r, f in ops:                                                     # ±1 をしているコマには、判定の宇宙船が 1 隻も来ない
         if hit[i, N * f - lo:N * (f + 1) - lo].any():
             raise RuntimeError(f"コマ {f}：±1 と 0 の判定が重なる")
-    for i, r in enumerate(D["regs"]):
+    for i, r in enumerate(regs):
         h = hit[i, 2 * N:].reshape(-1, N); assert (h.all(1) | ~h.any(1)).all(), "判定の信号が 1 コマの中でそろっていない"
     return cnt.tolist(), log
 
@@ -221,7 +221,7 @@ if __name__ == "__main__":
     for x in log:
         if x[2] or x[4] or x[5]:
             print("コマ", x[0], "カウンター", x[1], "操作", x[2] or "なし", "数", x[3], "状態", x[4], "途中の状態" if x[5] else "", x[5] or "")
-    c2, ops, j, n = list(st), [], 0, 0
+    c2, ops, j, n = dict(zip(sorted(D["regs"]), st)), [], 0, 0
     while j != "H" and len(ops) < len(trace_of(log)):                       # 命令表のほうの ±1 の列
         i = D["prog"][j]; r = i[1]
         if i[0] == "inc":
