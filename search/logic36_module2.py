@@ -81,7 +81,7 @@ def ship(d, t, q, lane_q):
     return d, t, q, int(np.floor(t + (gap_ - FAR) / .75))
 
 
-def far_drop(e, zb):
+def far_drop(e, zb, OUT=OUT):
     """列から OUT - 40 マスより遠いセル（銃の後ろ zb より下も、下がった分だけ遠いとみなす）を、2 マス以内でつながる塊に分け、平均の距離が OUT を超えた塊を丸ごと捨てる（形を途中で切らない）。
     横へ飛び去る門の宇宙船と、銃が後ろ（-z）へ撃つ宇宙船で、どちらも戻ってこない"""
     r = np.maximum(np.maximum(np.abs(e[:, 0]), np.abs(e[:, 1] - 5)), zb - e[:, 2] + OUT - 40); idx = np.nonzero(r > OUT - 40)[0]
@@ -92,11 +92,11 @@ def far_drop(e, zb):
     far = np.bincount(lab, r[idx], k) / np.bincount(lab, None, k) > OUT; keep = np.ones(len(e), bool); keep[idx[far[lab]]] = False; return e[keep]
 
 
-def play(K, S, T, T0=0, full=False, cap=80000):
+def play(K, S, T, T0=0, full=False, cap=80000, zb=None, out=OUT):
     """K を T0 から T 世代進める。S の宇宙船は、入れる時刻に、その時刻の形で入れる（full なら全部を最初から置く）。
     入れる前の宇宙船は、通り道（列から FAR マス以上離れた横向きの線）にほかのものがないので、最初から置いた場合と同じ動きをする。
-    戻り値：時刻 T0+T のセル（セルが cap 個を超えたら None）"""
-    S = sorted(S, key=lambda x: -1e18 if full else x[3]); e = np.concatenate(K); t, i, end = T0, 0, T0 + T; zb = int(e[:, 2].min()) - 60
+    zb：これより 40 マス以上下のものは捨てる（既定は K のいちばん下 - 60）。out：列からこの距離より遠い塊を捨てる（横に銃を置くなら、銃より 100 マス以上外にする）。戻り値：時刻 T0+T のセル（セルが cap 個を超えたら None）"""
+    S = sorted(S, key=lambda x: -1e18 if full else x[3]); e = np.concatenate(K); t, i, end = T0, 0, T0 + T; zb = int(e[:, 2].min()) - 60 if zb is None else zb
     while True:
         add = []
         while i < len(S) and (full or S[i][3] <= t):
@@ -109,7 +109,7 @@ def play(K, S, T, T0=0, full=False, cap=80000):
         if len(e) >= cap:
             return None
         if not full:                                                        # 遠ざかって戻ってこないものを捨てる
-            e = far_drop(e, zb)
+            e = far_drop(e, zb, out)
 
 
 def final_ok(M, e, B, n):
