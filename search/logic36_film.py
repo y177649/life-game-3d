@@ -199,7 +199,7 @@ def main(path, rec, music, out, only=None):
     N = SHOT[-1][2] * FPS; K = 24; cut = [N * i // K for i in range(K + 1)]; ps = [out.replace(".mp4", f"_p{i:02d}.mp4") for i in range(K)]
     with Pool(int(os.environ.get("NP", 6)), maxtasksperchild=4) as P:
         assert not any(P.map(part, [(args, cut[i], cut[i + 1], ps[i]) for i in range(K)], chunksize=1))
-    open(out + ".txt", "w").write("".join(f"file '{os.path.basename(p)}'\n" for p in ps)); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", out + ".txt", "-i", music, "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-shortest", out], check=True)
+    open(out + ".txt", "w").write("".join(f"file '{os.path.basename(p)}'\n" for p in ps)); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", out + ".txt", "-i", music, "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "256k", "-movflags", "+faststart", "-shortest", out], check=True)
     [os.remove(p) for p in ps + [out + ".txt"]]
 
 

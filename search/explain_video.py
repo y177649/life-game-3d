@@ -618,7 +618,7 @@ def main(o, out, only=None):
     with ProcessPoolExecutor(6) as ex:
         P = list(ex.map(part, [o] * K, range(K), e[:-1], e[1:]))
     open(f"{o}/list.txt", "w").write("".join(f"file '{p.split('/')[-1]}'\n" for p in P))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", f"{o}/list.txt", "-i", f"{o}/sound.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out], check=True); print("できた", out, n, "コマ")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", f"{o}/list.txt", "-i", f"{o}/sound.wav", "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], check=True); print("できた", out, n, "コマ")
 
 
 if __name__ == "__main__":
