@@ -6,6 +6,7 @@ import os
 import pickle
 import subprocess
 import sys
+import threading
 from multiprocessing import Pool
 
 import numpy as np
@@ -53,7 +54,7 @@ def main(o, out, only=None):
     keep = {v for k, v in old.items() if k != v}; new = [k for k in range(n) if k not in old]; print("コマ", n, "もとの動画から", len(old), "新しく描く", len(new), "長さ", round(n / V.FPS / 60, 2), "分", flush=True)
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{V.W}x{V.H}", "-r", str(V.FPS), "-i", "-", "-i", f"{o}/{MODE}/sound.wav", "-r", "24", "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE); store = {}; size = V.W * V.H * 3
     with Pool(int(os.environ.get("JOBS", 2))) as p:
-        it = p.imap(one, new, 8); k = 0
+        G = threading.Semaphore(400); feed = (G.acquire() and None or k for k in new); it = p.imap(one, feed); k = 0      # 先に描きすぎてメモリーを使い切らないよう、400 コマまで
         if old:
             d = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", f"{o}/part1.mp4", "-vf", "select='not(mod(n\\,2))'", "-vsync", "0", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
             for j in range(max(old.values()) + 1):
@@ -64,7 +65,10 @@ def main(o, out, only=None):
                     store[j] = b
             d.kill()
         for k in range(k, n):
-            ff.stdin.write(store[old[k]] if k in old else next(it))
+            if k in old:
+                ff.stdin.write(store[old[k]])
+            else:
+                ff.stdin.write(next(it)); G.release()
             if k % 600 == 0:
                 print(k, "/", n, flush=True)
     ff.stdin.close(); print("★ 書いた", out, ff.wait(), flush=True)
