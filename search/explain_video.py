@@ -490,7 +490,7 @@ def title(c, a, u, t):
 
 
 def end(c, a, u, t):
-    c.t(640, 180, "ありがとうなのだ！", 84, GREEN, f=F2); c.t(640, 370, "声　VOICEVOX:ずんだもん　VOICEVOX:四国めたん　　立ち絵　坂本アヒル\n曲　フィンランド民謡「イエヴァン・ポルカ」（編曲はこの動画のもの）\n3次元の場面　本物の計算の記録　ルール 3,6/5（B5/S36）" + ("\n2倍・写す機械・万能計算機の場面　回路の計算から描いた絵\n万能計算機のもと　I. Korec (1996)" if FULL else ""), 27, GRAY)
+    c.t(640, 180, "ありがとうなのだ！", 84, GREEN, f=F2); c.t(640, 370, "声　VOICEVOX:ずんだもん　VOICEVOX:四国めたん　　立ち絵　坂本アヒル\n曲　フィンランド民謡「イエヴァン・ポルカ」（編曲はこの動画のもの）\n3次元の場面　本物の計算の記録　ルール 3,6/5（B5/S36）" + ("\n2倍・写す・掛け算・万能計算機の場面　回路の計算から描いた絵\n万能計算機のもと　I. Korec (1996)" if FULL else ""), 27, GRAY)
 
 
 SHIFT = dict(soup=15, alive=95, eight=45, survive=90, die=112, birth=131, rules=40, line3=47, line3_end=47, line3_mid=47, line3_up=47, blink=47, block2=47, word_ship=120, rule365=40, story=65, newship=95, random3d=80,
