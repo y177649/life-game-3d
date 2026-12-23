@@ -45,13 +45,19 @@ def residue(dk, dv):
     return RES[dk, dv]
 
 
-def chains(rng, a, b, n, wa, wb, shifts=(0,), M=60000, kmax=200, cap=100, tries=1):
+def chains(rng, a, b, n, wa, wb, shifts=(0,), M=60000, kmax=200, cap=100, tries=1, stop=None, turn=False):
     """列 a（wa の範囲の場所から）→ 中継 n 台 → 列 b を wb の範囲の場所で消す、の解を次々に返す：([中継の列], ka, kb, m, 長さ)
     衝突の種類は、位置の余りが合うものを表で引く。長さは連立方程式を解き、余る自由度は無作為に選ぶ。"""
-    tup = [t for t in itertools.product(DD, repeat=n) if all(np.dot(u, v) == 0 for u, v in zip((a[0],) + t, t + (b[0],)))]
+    if turn:                                                                # 続く 3 本の軸がいつも違う（x, y, z を順に回る）道だけ
+        x, y = ax(a[0]), ax(b[0]); E = np.eye(3, dtype=int)
+        tup = [tuple(tuple(int(v) for v in s * E[(x + w * (i + 1)) % 3]) for i, s in enumerate(sg)) for w in (1, 2) if (x + w * (n + 1)) % 3 == y for sg in itertools.product((1, -1), repeat=n)]
+    else:
+        tup = [t for t in itertools.product(DD, repeat=n) if all(np.dot(u, v) == 0 for u, v in zip((a[0],) + t, t + (b[0],)))]
     lo = np.array([wa[0]] + [5] * n + [wb[0]]); hi = np.array([wa[1]] + [kmax] * n + [wb[1]]); nv = n + 2
     for _ in range(tries):
         for c in rng.permutation(len(tup)):
+            if stop and stop():                                             # 時間切れ（呼ぶ側が決める）
+                return
             ds = [a[0], *tup[c]]; A = np.c_[np.array(ds + [tuple(-v for v in b[0])]), [1] * (n + 1) + [-1]].T.astype(float); rk = np.linalg.matrix_rank(A)
             piv = next(list(q) for q in itertools.combinations(rng.permutation(nv).tolist(), rk) if np.linalg.matrix_rank(A[:, list(q)]) == rk); fr = [i for i in range(nv) if i not in piv]
             LL = [LK(ds[i], ds[i + 1]) for i in range(n)] + [LK(ds[n], b[0])]; ix = [rng.integers(len(L), size=M) for L in LL[:-1]]

@@ -1,6 +1,6 @@
 # リポジトリの地図（どこに何があるか）
 
-このリポジトリのどこに何があるかを、目的別とフォルダ別にまとめた案内です。最終更新：2026年12月21日。
+このリポジトリのどこに何があるかを、目的別とフォルダ別にまとめた案内です。最終更新：2026年12月23日。
 
 ## 目的から探す
 
@@ -8,6 +8,8 @@
 |---|---|
 | 今どうなっているか、次に何をするか | [docs/STATUS.md](STATUS.md) |
 | これまでに何を調べ、何がわかったか（経緯） | [docs/RESEARCH_LOG.md](RESEARCH_LOG.md)（節ごとに日付つき。44 節：周期 80 の銃と ±1、45 節：自動の計算） |
+| 3,6/5 のチューリング完全性の証明 | [docs/PROOF_TURING.md](PROOF_TURING.md)（正本）、[docs/PAPER_DRAFT.md](PAPER_DRAFT.md)（日本語の論文の下書き。図は `docs/paper_fig/`、`search/logic36_paper_figs.py` で作り直せる）、[docs/SUMMARY_EN.md](SUMMARY_EN.md)（フォーラム用の英語の下書き。未投稿）、[docs/REVIEW_GUIDE.md](REVIEW_GUIDE.md)（証明を確かめてくれる人への案内） |
+| 解説動画の説明文 | [docs/VIDEO_DESCRIPTION.md](VIDEO_DESCRIPTION.md)（題名の案、章の時刻、表記、公開の前に確かめること。GitHub のリリース `video-1plus1` に置いた） |
 | 研究の概要（論文の形の説明） | [README.ja.md](../README.ja.md)（日本語）、[README.md](../README.md)（英語） |
 | 見つけた形を 3D で動かして見る | `viewer/found/` の各ファイルを実行（1 つずつ）、または `python viewer/view_found.py`（一覧から選ぶ） |
 | 見つけた宇宙船 | [search/ships/](../search/ships/)、[search/README.md](../search/README.md) の「見つけた宇宙船」 |
@@ -30,6 +32,19 @@ life-game-3d/
 │   ├─ MAP.md                 この地図
 │   ├─ STATUS.md              今の状況
 │   ├─ RESEARCH_LOG.md        経緯の記録
+│   ├─ CLOUD_HANDOFF.md       クラウドのセッションからの引き継ぎ
+│   ├─ LOCAL_STATUS.md        ローカルの PC の状況と、クラウドとの分担
+│   ├─ cloud_results/         分担したクラウドのセッションの結果（double.md：`double` の丸ごとの計算）
+│   ├─ PROOF_TURING.md        3,6/5 のチューリング完全性の証明（人の確認前）
+│   ├─ REVIEW_GUIDE.md        証明を確かめてくれる人への案内
+│   ├─ paper/                 投稿用の形の論文（LaTeX）。paper_ja.tex と paper_en.tex。表の数 rows_runs.tex と文献 refs.tex は共通
+│   ├─ paper_fig_en/          英語の論文の図（`FIG_LANG=en` を付けて logic36_paper_figs.py）
+│   ├─ TEACHER_SUMMARY.md     先生用の 2 ページのまとめ（新規性、発表先の候補、AI の関わり）
+│   ├─ PAPER_DRAFT.md         日本語の論文の下書き
+│   ├─ SUMMARY_EN.md          英語の要約（未投稿）
+│   ├─ VIDEO_DESCRIPTION.md   解説動画の説明文の下書き
+│   ├─ DESIGN_COUNTER.md      0 の判定と ±1 をつなぐ設計
+│   ├─ paper_fig/             論文の図
 │   └─ images/                README の画像
 ├─ viewer/                    3D で見るための表示プログラム
 │   └─ found/                 見つけた形 1 つにつき 1 つの実行ファイル（21 個）
@@ -48,7 +63,7 @@ life-game-3d/
 |---|---|
 | `found/*.py`（21 個） | **見つけた形 1 つにつき 1 ファイル**。形をファイルの中に持っているので、そのまま実行すれば動く（例：`python viewer/found/gun_3-6-5_p80_min48.py`）。名前の始まりで種類が分かる：`ship_`＝宇宙船、`gun_`＝銃、`logic_`＝論理回路 |
 | `make_found.py` | `found/` のファイルを作り直す道具（新しい `.rle3` を置いたあとに動かす） |
-| `view_found.py` | **見つけた形をすべて一覧から選んで見る**（宇宙船 9・銃 5・3,6/5 の宇宙船・論理ゲート 4・カウンタ 2 の計 21 個）。ファイルのルールで動かすので、ルールの違う宇宙船も正しく動く。新しい `.rle3` を `search/ships/` か `search/runs/` に置けば一覧に加わる |
+| `view_found.py` | **見つけた形をすべて一覧から選んで見る**（宇宙船 9・銃 6・3,6/5 の宇宙船・論理ゲート 4・カウンタ 4 の計 24 個）。ファイルのルールで動かすので、ルールの違う宇宙船も正しく動く。新しい `.rle3` を `search/ships/` か `search/runs/` に置けば一覧に加わる |
 | `lifegame3d_glider.py` | Bays 4555（B5/S45）のグライダーを見る |
 | `lifegame3d_gun.py` | 3,6/5 のグライダー銃を見る |
 | `lifegame3d_balanced.py` | 3 次元用に調整したルール（Bays 4555）で、ちょうどよく続く様子を見る |
@@ -70,7 +85,7 @@ life-game-3d/
 | 周期 80 の銃（候補） | `search/runs/gun_3-6-5_p80_min48.rle3` | 48 セル。80 世代ごとに左右へ 1 隻ずつ。文献・フォーラムとの照合はまだ |
 | 周期 120 の銃（候補） | `search/runs/gun_3-6-5_p120.rle3` | 48 セル。120 世代ごとに左右へ宇宙船を出す。縮小と、文献・フォーラムとの照合はまだ |
 | 論理ゲート | `search/runs/logic_3-6-5_AND.rle3` ほか NOR・NOT・OR | 銃と衝突で作った論理回路 |
-| カウンタの +1・−1 | `search/runs/logic_3-6-5_counter_plus.rle3`、`_minus.rle3` | 静物の位置で数を表す |
+| カウンタの +1・−1 | `search/runs/logic_3-6-5_counter_plus.rle3`、`_minus.rle3` | 静物の位置で数を表す（平らな静物用）。機械で使っているものは `logic_3-6-5_machine_plus.rle3`、`_minus.rle3`（斜めの静物） |
 | ルール 110 の回路 | `search/runs/logic_3-6-5_rule110.json` | 無限に並べるとルール 110 が動く置き方（弱い万能性） |
 | 知っている銃の一覧 | `search/runs/known_guns.json` | 同じ銃を新発見と数えないための目印 |
 
@@ -100,7 +115,7 @@ life-game-3d/
 | `ship_info.py`、`escapes.py`、`analyze.py`、`bench.py` | 宇宙船の情報、出ていった形の集計、結果の分析、速さの比較 |
 | `make_video.py`、`make_video.ps1` | 動画を作る |
 
-### 論理回路（`logic36_*.py`、43 個）
+### 論理回路（`logic36_*.py`、76 個）
 チューリング完全を目指す、3,6/5 の論理回路の部品です。
 | まとまり | ファイル |
 |---|---|
@@ -113,6 +128,9 @@ life-game-3d/
 | ±1 の部品（今の中心） | `logic36_shiftlib.py`、`logic36_minlines.py`、`logic36_minclass.py`、`logic36_module.py`（宇宙船を直接置いた ±1）、`logic36_module2.py`（本物の銃 2 台での ±1、計算中） |
 | 0 の判定と ±1 をつなぐ設計の検査 | `logic36_design.py`（設計は [DESIGN_COUNTER.md](DESIGN_COUNTER.md)） |
 | ずらす列を信号線 3 本で開閉する ±1 | `logic36_module3.py`（置き方は `runs/logic_3-6-5_module3.json`、元データは `runs/logic_3-6-5_module_words.json` と `runs/logic_3-6-5_shiftlib.json`、テストは `tests/test_logic36_module3.py`） |
+| カウンター機械（今の中心） | `logic36_zero.py`（±1 と 0 の判定）、`logic36_compile.py`（命令表から配線を作る）、`logic36_logic.py`（配線を論理として動かす）、`logic36_kinds.py`（衝突 731 種類の検査）、`logic36_module_proof.py`（部品の乱れの範囲）、`logic36_layout_proof.py`（配置の間隔の検査）、`logic36_reach.py`（配線の補題）、`logic36_gun_boxes.py`（銃の検査）、`logic36_flight.py`（数が大きい場合）、`logic36_video.py`（1+1 の動画）、`logic36_gates_video.py`（NOT・NOR・OR・AND と足し算の動画）、`logic36_cluster.py`（広い盤面を厳密に速く計算する）、`logic36_delta.py`（48 世代前と違う所だけを計算し直して、さらに速くする。`logic36_whole.py` と同じ使い方）、`logic36_fuzz.py`（配線プログラムと検査の無作為試験。結果は `runs/logic_3-6-5_fuzz.json.gz`）、`logic36_delta_check.py`（それを前の版と全部のセルで比べる）、`logic36_more.py`（カウンター 3 個の「写す」機械と 4 個の掛け算の機械の配置を作り、検査する）、`logic36_addmachine.py`（足し算の機械の小さな配線）、`logic36_compare.py`（丸ごとの盤面を論理の予想と 1 隻ずつ照合）、`logic36_halt.py`（止まった合図の宇宙船を見る）、`logic36_watch_halt.py`（合図が見える時間に、途中の形を写して調べる見張り）、`logic36_bounds.py`（証明に書く数を計算する）、**`logic36_verify.py`（証明の検査を全部まとめてやり直す。入力は `runs/logic36_parts/`）**、`logic36_independent.py`（numpy だけの別の計算で、公開している形を確かめる）、`logic36_start_check.py`（はじめの形を、作る時刻をずらしてマス単位で比べる）、`logic36_cross_check.py`（丸ごとの計算に使う速い計算と、別の AI が書いた計算を、盤面の全部のセルで比べる）、`logic36_kill_time.py`（衝突で宇宙船が消える時刻が、まわりによらないこと。衝突の広げた箱も作る）、`logic36_spec.py`（部品を数とセルだけで書き出す。再実装用）、`independent/`（それだけを見て別の AI が書いた検査）、`explain_script.py`・`explain_data.py`・`explain_sound.py`・`explain_art.py`・`explain_video.py`（はじめての人向けの解説動画の、台本・計算の記録・声と BGM・立ち絵の書き出し・画面）、`logic36_whole.py`（機械を丸ごと動かす）、`logic36_whole_record.py`（その動画のための記録を取る）、`logic36_whole_video.py`（記録を動画にする）。証明の文書は [PROOF_TURING.md](PROOF_TURING.md) |
+| 一般の配線の機械（命令を選ぶ回路を全部持つ機械）の全体の動画 | `search/logic36_general_record.py`（全部のセルを計算しながら記録を取る。論理の予想と照合しながら進む）、`logic36_general_video.py`（画面と書き出し。Linux の Noto Sans CJK を使う）。万能機械 U22 の場面だけは、セルの計算ではなく論理の計算から描く |
+| 学術風の 1+1 の動画（語り・字幕・曲） | `search/logic36_film.py`（画面と書き出し）、`logic36_film_music.py`（曲）、`logic36_film_voice.py`（語りと音の仕上げ）。動画は git の外（`search/results/video/film_1plus1.mp4`） |
 
 ### 自動の計算
 | ファイル | 中身 |
@@ -135,5 +153,5 @@ life-game-3d/
 
 ## ブランチ
 
-- 今は `main` だけです。作業するときはブランチを切って PR にし、マージしたらブランチを消します。
+- 12月23日の時点では、`main` のほかに `module3`（PR 11）、`counter-machine`（PR 12。いちばん新しい）、`counter-design`（マージ済み）、クラウドの作業用の `claude/sleepy-knuth-th8b5u` があります。作業するときはブランチを切って PR にし、マージしたらブランチを消します。
 - 見張り役は、このフォルダのファイルを使って動いています。計算中にブランチを切り替えると、動いているプログラムと食い違うことがあります。

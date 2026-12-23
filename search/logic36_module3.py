@@ -52,11 +52,11 @@ class Lay:
         return o[::-1]
 
     def ships(self, ops, s0, N, gap):
-        """ops を N 枠ずつのコマで行うときの、線ごとの宇宙船 [(枠, 級か None（いけにえ）)] と、最後の到着の時刻"""
+        """ops（+1、-1、0 は何もしない）を N 枠ずつのコマで行うときの、線ごとの宇宙船 [(枠, 級か None（いけにえ）)] と、最後の到着の時刻"""
         A = {0: [], 1: []}; T = 0
         for i, o in enumerate(ops):
             last = -1e9; b = s0 + N * i
-            for l, c in self.D["plus" if o > 0 else "minus"]:
+            for l, c in self.D["plus" if o > 0 else "minus"] if o else []:
                 t, q = self.ln[l, c]; s = b; used = {x[0] for x in A[l]}; four = any(self.tr[l][v][1] == 4 for v in self.path(l, c)); arr = lambda s: t + 48 * s - q[2] * 4 / 3
                 while arr(s) < last + gap or s in used or (four and s + 1 in used):
                     s += 1
@@ -210,6 +210,11 @@ def far_gates(L, rng, k):
         t, q = L.lane[l]; c = [(d, r) for d in (X, (-1, 0, 0)) for r in R.LK(d, Z).tolist() if (q[1] - r[2] <= 1 if l == 0 else q[1] - r[2] >= 9)]; d, r = c[rng.integers(len(c))]
         G.append((d, int(t + P * k[l] - r[0]), q + V(0, 0, 15 * k[l]) - V(*r[1:4])))
     return G
+
+
+def module_gates(path="runs/logic_3-6-5_module_gates.json"):
+    """カウンターの部品で使う門の列 2 本。使い終わった信号線 W1・W2 とまじわる所も、検査に合格した種類の衝突になるように選んだもの（前の宇宙船の影響が残らない。RESEARCH_LOG 52 節）"""
+    g = json.load(open(path)); return [(tuple(g[k][0]), g[k][1], np.array(g[k][2], np.int64)) for k in ("A0", "A1")]
 
 
 def real(L, ops, N, gap, kb, jg, G, J=(6, 6, 9)):

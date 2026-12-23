@@ -1,0 +1,1 @@
+{"layout": "runs/logic_3-6-5_addmachine_layout.json.gz", "start": [1, 1], "T0": -6301, "gens": 307200, "counts": [[400, [1, 1]], [97200, [0, 1]], [160800, [0, 2]]], "logic": [0, 2], "cells": 1677623, "halt": {"line": "Z0", "gen": 240800, "slots": 15, "ships": 15, "ships_at_start": 0}, "start_cells": 1792009}

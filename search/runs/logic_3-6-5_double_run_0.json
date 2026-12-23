@@ -1,0 +1,1 @@
+{"layout": "runs/logic_3-6-5_double_layout.json.gz", "start": [0, 0], "T0": -6161, "gens": 480000, "counts": [[400, [0, 0]]], "logic": [0, 0], "cells": 9494179, "start_cells": 10278691, "halt": {"line": "Z0", "gen": 336800, "slots": 15, "ships": 15, "ships_at_start": 0}, "compared": 69985, "mismatches": 0, "program": "logic36_delta.py"}
