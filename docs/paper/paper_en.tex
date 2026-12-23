@@ -30,7 +30,7 @@
 The proof has been reviewed only with the help of AI systems and by computer checks. No human expert has verified it yet. Remove this box only after such a review.}}\end{center}
 
 \begin{abstract}
-We study the two-state, outer-totalistic cellular automaton on the cubic lattice with the 26-cell Moore neighbourhood in which a live cell survives with 3 or 6 live neighbours and a dead cell becomes live with exactly 5 (rule \Rule{} in Bays' notation, B5/S36). We describe a construction which, for every counter machine $M$ and every input, computes a pattern with finitely many live cells whose evolution simulates $M$. Since counter machines simulate Turing machines, the rule is Turing complete in the strong sense that no infinite background is needed. Signals are streams of a period-20 spaceship emitted by a period-48 gun. A collision in which one ship survives intact and the other is annihilated yields NOR gates with free fan-out. A counter is a four-cell still life whose position is moved by salvos of ships. The proof combines general lemmas on independence, routing and control with exhaustive computer checks of finitely many local cases. We also ran complete machines generation by generation: an adder started from 1\,792\,009 live cells computes $1+1=2$ and halts, and machines wired by a general compiler, with 6.5 to 10.3 million live cells, compute $1+1$, $2+1$, $3+2$ and the doubles of 1 and 2, and halt. A layout of a universal machine with 22 instructions and 8 counters passes the same checks; it has been run at the logic level, but not cell by cell.
+We study the two-state, outer-totalistic cellular automaton on the cubic lattice with the 26-cell Moore neighbourhood in which a live cell survives with 3 or 6 live neighbours and a dead cell becomes live with exactly 5 (rule \Rule{} in Bays' notation, B5/S36). We describe a construction which, for every counter machine $M$ and every input, computes a pattern with finitely many live cells whose evolution simulates $M$. Since counter machines simulate Turing machines, the rule is Turing complete in the strong sense that no infinite background is needed. Signals are streams of a period-20 spaceship emitted by a period-48 gun. A collision in which one ship survives intact and the other is annihilated yields NOR gates with free fan-out. A counter is a four-cell still life whose position is moved by salvos of ships. The proof combines general lemmas on independence, routing and control with exhaustive computer checks of finitely many local cases. We also ran complete machines generation by generation: an adder started from 1\,792\,009 live cells computes $1+1=2$ and halts, and machines wired by a general compiler, with 6.5 to 10.5 million live cells, compute $1+1$, $2+1$, $3+2$, the doubles of 1 and 2, $1\times2$ and $2\times1$, and halt. A layout of a universal machine with 22 instructions and 8 counters passes the same checks; it has been run at the logic level, but not cell by cell.
 \end{abstract}
 
 \noindent\textbf{Keywords:} cellular automata, Game of Life, three dimensions, Turing completeness, counter machines, computer-assisted proof
@@ -229,13 +229,14 @@ adder, compact wiring 2 & 2 & 2 & 1\,200 & 199 & 184\\
 \textsf{move} (adder, compiled) & 2 & 2 & 4\,800 & 342 & 342\\
 \textsf{double} (compiled) & 3 & 2 & 7\,200 & 414 & 416\\
 \textsf{copy} (compiled) & 3 & 3 & 4\,800 & 465 & 459\\
+\textsf{multiply} (compiled) & 6 & 4 & 4\,800 & 638 & 638\\
 U22 (compiled) & 22 & 8 & 76\,800 & 1\,620 & 1\,660\\\bottomrule
 \end{tabular}
 \end{table}
 
 \section{Running complete machines}\label{sec:runs}
 
-We evolved complete machines from their finite initial patterns. The only cells removed during a run were ships that had passed their last collision and ships fired backwards, neither of which can meet anything again. At regular intervals the ships on the board, except those in the middle of a collision, were compared one by one with the prediction of the logical formulas. No mismatch remained in any run. In the run of \textsf{copy}, one reported difference was traced to the comparison program, which did not exclude a ship in the middle of a collision with a still life at value~0; the program was corrected.
+We evolved complete machines from their finite initial patterns. The only cells removed during a run were ships that had passed their last collision and ships fired backwards, neither of which can meet anything again. At regular intervals the ships on the board, except those in the middle of a collision, were compared one by one with the prediction of the logical formulas. No mismatch remained in any run. In the run of \textsf{copy}, one reported difference was traced to the comparison program, which did not exclude a ship in the middle of a collision with a still life at value~0; the program was corrected, and the two runs of \textsf{multiply} were continued with the corrected program from the boards saved at generation 480\,000.
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.72\textwidth]{../paper_fig_en/fig4_layout.png}
@@ -257,7 +258,7 @@ Machine & Input & Final values & Expected & Halt seen & Ships compared\\\midrule
 \end{tabular}
 \end{table}
 
-The compiled machines include the instruction-selecting circuit. \textsf{move} starts from 6\,484\,547 cells on input $(1,1)$, \textsf{copy} from 7\,536\,587 and \textsf{double} from 10\,278\,691 on the inputs $(1,0,0)$ and $(1,0)$.
+The compiled machines include the instruction-selecting circuit. \textsf{move} starts from 6\,484\,547 cells on input $(1,1)$, \textsf{copy} from 7\,536\,587 and \textsf{double} from 10\,278\,691 on the inputs $(1,0,0)$ and $(1,0)$, and \textsf{multiply} from 10\,543\,973. On input $(A,B,0,0)$, \textsf{multiply} halts with $(0,B,AB,0)$. It contains inner loops that move a value to other counters and restore it; on $(2,1,0,0)$ the outer loop is executed twice.
 
 \section{The universal machine U22}\label{sec:u22}
 
