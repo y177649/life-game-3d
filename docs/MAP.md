@@ -115,7 +115,7 @@ life-game-3d/
 | `ship_info.py`、`escapes.py`、`analyze.py`、`bench.py` | 宇宙船の情報、出ていった形の集計、結果の分析、速さの比較 |
 | `make_video.py`、`make_video.ps1` | 動画を作る |
 
-### 論理回路（`logic36_*.py`、75 個）
+### 論理回路（`logic36_*.py`、76 個）
 チューリング完全を目指す、3,6/5 の論理回路の部品です。
 | まとまり | ファイル |
 |---|---|
