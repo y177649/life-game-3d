@@ -31,7 +31,7 @@
 Python 3.12 で確かめてあります。GPU は要りません。
 
 ```powershell
-git clone --branch counter-machine https://github.com/y177649/life-game-3d.git
+git clone https://github.com/y177649/life-game-3d.git
 ```
 
 ```powershell

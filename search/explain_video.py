@@ -2,6 +2,7 @@
 usage: python -X utf8 explain_video.py DIR 出力.mp4            DIR に data.pkl、v000.wav…、sound.wav を置く
        python -X utf8 explain_video.py DIR 出力.png 行[@進み具合],…   静止画の一覧だけ"""
 import math
+import os
 import pickle
 import subprocess
 import sys
@@ -489,13 +490,16 @@ def title(c, a, u, t):
 
 
 def end(c, a, u, t):
-    c.t(640, 180, "ありがとうなのだ！", 84, GREEN, f=F2); c.t(640, 370, "声　VOICEVOX:ずんだもん　VOICEVOX:四国めたん　　立ち絵　坂本アヒル\n曲　フィンランド民謡「イエヴァン・ポルカ」（編曲はこの動画のもの）\n3次元の場面　本物の計算の記録　ルール 3,6/5（B5/S36）", 27, GRAY)
+    c.t(640, 180, "ありがとうなのだ！", 84, GREEN, f=F2); c.t(640, 370, "声　VOICEVOX:ずんだもん　VOICEVOX:四国めたん　　立ち絵　坂本アヒル\n曲　フィンランド民謡「イエヴァン・ポルカ」（編曲はこの動画のもの）\n3次元の場面　本物の計算の記録　ルール 3,6/5（B5/S36）" + ("\n2倍・写す機械・万能計算機の場面　回路の計算から描いた絵\n万能計算機のもと　I. Korec (1996)" if FULL else ""), 27, GRAY)
 
 
 SHIFT = dict(soup=15, alive=95, eight=45, survive=90, die=112, birth=131, rules=40, line3=47, line3_end=47, line3_mid=47, line3_up=47, blink=47, block2=47, word_ship=120, rule365=40, story=65, newship=95, random3d=80,
              need=40, nottable=65, candy=35, candy2=85, three=70, bug=100, run21=85, mean=90, sum=93)      # 絵のまん中を、枠のまん中（640）に合わせるために右へずらす量
 SPACE = {"gun", "gun_far", "ship20", "not", "still", "lift", "minus", "plus", "test0", "test1", "whole", "whole_c", "zoom"}
 PIC = {k.rstrip("_"): v for k, v in list(globals().items()) if callable(v)}
+FULL = os.environ.get("EXPLAIN") == "full"
+if FULL:                                                                    # 完全版で足す章の絵
+    import explain_full; PIC.update(explain_full.PIC); SPACE |= explain_full.SPACE
 
 
 # ---- 登場人物（坂本アヒルさんの立ち絵素材。explain_art.py が書き出した絵を使う。git には入れない）
@@ -578,7 +582,7 @@ def frame(T, t, loud):
 
 
 def load(o):
-    D.update(pickle.load(open(f"{o}/data.pkl", "rb")))
+    D.update(pickle.load(open(f"{o}/data.pkl", "rb"))); FULL and explain_full.load(o)
 
 
 def loudness(o, T):
@@ -618,7 +622,7 @@ def main(o, out, only=None):
     with ProcessPoolExecutor(6) as ex:
         P = list(ex.map(part, [o] * K, range(K), e[:-1], e[1:]))
     open(f"{o}/list.txt", "w").write("".join(f"file '{p.split('/')[-1]}'\n" for p in P))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", f"{o}/list.txt", "-i", f"{o}/sound.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out], check=True); print("できた", out, n, "コマ")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", f"{o}/list.txt", "-i", f"{o}/sound.wav", "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], check=True); print("できた", out, n, "コマ")
 
 
 if __name__ == "__main__":

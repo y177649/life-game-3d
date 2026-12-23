@@ -17,10 +17,10 @@ from logic36_video import CORN, FACE
 from logic36_whole import cull_table
 from logic36_whole_video import BLOCK, Scene
 
-W, H, FPS = 1920, 1080, 24; INK, SUB, GOLD, RULE, DIM = (238, 233, 220), (158, 158, 160), (214, 182, 116), (92, 84, 66), (96, 98, 106)
+W, H, FPS = 1920, 1080, 24; INK, SUB, GOLD, RULE, DIM = (238, 233, 220), (158, 158, 160), (214, 182, 116), (120, 116, 104), (124, 132, 150)
 COL = np.array([(104, 160, 214), (92, 100, 120), (226, 142, 84), (206, 92, 122), (120, 124, 134)], float)      # 論理、中継、カウンターへ、始まり、そのほか
-SHOT = [("title", 0, 12), ("rule", 12, 36), ("gun", 36, 56), ("all", 56, 72), ("run1", 72, 92), ("minus", 92, 104), ("run2", 104, 112), ("plus", 112, 136), ("run3", 136, 148), ("halt", 148, 160), ("result", 160, 180), ("notes", 180, 200)]
-VOICE = "results/film"                                                       # 語りの声（logic36_film_voice.py が作る）
+SHOT = [("title", 0, 8), ("rule", 8, 28), ("gun", 28, 44), ("all", 44, 60), ("run1", 60, 76), ("minus", 76, 88), ("run2", 88, 96), ("plus", 96, 120), ("run3", 120, 132), ("halt", 132, 144), ("result", 144, 160), ("notes", 160, 176)]
+VOICE = "results/film2"                                                      # 語りの声（logic36_film_voice.py が作る）
 
 
 def font(s, w=400, it=False, C={}):
@@ -30,6 +30,8 @@ def font(s, w=400, it=False, C={}):
 
 
 def text(d, x, y, s, size, c=INK, a="lm", w=400, sp=0, it=False):
+    if tuple(c) == BG:                                                      # まだ出ていない文字は描かない
+        return
     f = font(size, w, it)
     if sp:                                                                  # 字間をあける
         ws = [f.getlength(ch) + sp for ch in s]; x -= {"l": 0, "m": (sum(ws) - sp) / 2, "r": sum(ws) - sp}[a[0]]
@@ -43,11 +45,14 @@ def ease(u):
     u = min(1., max(0., u)); return u * u * (3 - 2 * u)
 
 
-def mix(c, k, bg=(9, 11, 18)):
+BG = (24, 39, 69)                                                            # 背景のおおよその色
+
+
+def mix(c, k, bg=BG):
     return tuple(int(b + (a - b) * k) for a, b in zip(c, bg))
 
 
-yy, xx = np.mgrid[:H, :W]; VIG = np.exp(-(((xx - W / 2) / (W * .62)) ** 2 + ((yy - H * .46) / (H * .7)) ** 2))[..., None]; PAPER = (np.array([6, 7, 12]) + VIG * np.array([9, 12, 20])).astype(np.float32)
+yy, xx = np.mgrid[:H, :W]; VIG = np.exp(-(((xx - W / 2) / (W * .62)) ** 2 + ((yy - H * .46) / (H * .7)) ** 2))[..., None]; PAPER = (np.array([15, 24, 44]) + VIG * np.array([13, 22, 36])).astype(np.float32)
 base_im = lambda: Image.fromarray(PAPER.astype(np.uint8))
 
 
@@ -123,18 +128,18 @@ class Film:
         """u：場面の中の進み（0〜1）、s：場面の中の秒"""
         f = lambda a, b=1.2: ease((s - a) / b)
         if name == "title":
-            im, d = self.machine(0, .62 + .1 * u, .5, 1.25, (.30,) * 5, 960, .8, 0); k = f(.8, 1.8); text(d, W / 2, 380, "三次元ライフゲームにおける", 46, mix(INK, k), "mm", 400, 8); text(d, W / 2, 482, "1 + 1 の計算", 96, mix(INK, k), "mm", 500, 10); k = f(2.4, 1.6); d.line([W / 2 - 260 * k, 575, W / 2 + 260 * k, 575], fill=mix(GOLD, k), width=2)
-            text(d, W / 2, 630, "Computing 1 + 1 in a Three-Dimensional Game of Life", 36, mix(GOLD, k), "mm", it=True); text(d, W / 2, 700, "規則 3,6/5（B5/S36）", 30, mix(SUB, f(3.4)), "mm"); return im
+            im, d = self.machine(0, .62 + .1 * u, .5, 1.25, (.30,) * 5, 960, .8, 0); k = f(.4, 1.2); text(d, W / 2, 380, "三次元ライフゲームにおける", 46, mix(INK, k), "mm", 400, 8); text(d, W / 2, 482, "1 + 1 の計算", 96, mix(INK, k), "mm", 500, 10); k = f(1.4, 1.2); d.line([W / 2 - 260 * k, 575, W / 2 + 260 * k, 575], fill=mix(GOLD, k), width=2)
+            text(d, W / 2, 630, "Computing 1 + 1 in a Three-Dimensional Game of Life", 36, mix(GOLD, k), "mm", it=True); text(d, W / 2, 700, "規則 3,6/5（B5/S36）", 30, mix(SUB, f(2)), "mm"); return im
         if name == "rule":
             im = base_im(); q = np.array([(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]) * 2; im, _ = self.vox(q, [GOLD if not v.any() else COL[0] * .8 for v in q], np.array([.5, .5, .5]), .55 + .5 * u, .42, 52, 480, 500); d = ImageDraw.Draw(im); self.head(d, "定義", "規則 3,6/5", "The rule: a cell looks only at its 26 neighbours"); text(d, 480, 800, "1 つのセル（金）と、まわりの 26 セル（青）", 27, mix(SUB, f(.8)), "mm"); X = 930
-            for i, (a, b) in enumerate((("空間", "三次元の格子。各セルは「生」か「死」のどちらか。"), ("n", "まわりの 26 セルのうち、生きているセルの数。"))):
-                k = f(1 + i * 5); text(d, X, 290 + 66 * i, a, 30, mix(GOLD, k), w=500, it=a == "n"); text(d, X + 100, 290 + 66 * i, b, 30, mix(INK, k))
-            k = f(8.2); d.line([X, 415, W - 96, 415], fill=mix(RULE, k)); text(d, X, 470, "生きたセルは、n = 3 か 6 なら、次の世代も生きる。", 32, mix(INK, k)); k = f(16.2); text(d, X, 535, "死んだセルは、n = 5 なら、次の世代に生まれる。", 32, mix(INK, k)); k = f(19.5); text(d, X, 600, "そのほかの場合、次の世代は死である。", 32, mix(INK, k)); d.line([X, 655, W - 96, 655], fill=mix(RULE, k)); k = f(21); text(d, X, 715, "すべてのセルを、同時に、この規則だけで更新する。", 32, mix(GOLD, k), w=500); return im
+            for i, (a, b) in enumerate((("空間", "三次元の格子。各セルの値は、1 か 0。"), ("n", "まわりの 26 セルのうち、値が 1 のセルの数。"))):
+                k = f(1 + i * 4.2); text(d, X, 290 + 66 * i, a, 30, mix(GOLD, k), w=500, it=a == "n"); text(d, X + 100, 290 + 66 * i, b, 30, mix(INK, k))
+            k = f(6.6); d.line([X, 415, W - 96, 415], fill=mix(RULE, k)); text(d, X, 470, "値が 1 のセルは、n = 3 か 6 なら 1 のまま。", 32, mix(INK, k)); k = f(13.4); text(d, X, 535, "値が 0 のセルは、n = 5 なら 1 になる。", 32, mix(INK, k)); k = f(15.8); text(d, X, 600, "そのほかの場合、次の値は 0。", 32, mix(INK, k)); d.line([X, 655, W - 96, 655], fill=mix(RULE, k)); k = f(17); text(d, X, 715, "すべてのセルを、同時に更新する。", 32, mix(GOLD, k), w=500); return im
         if name == "gun":
             i = min(int(s * FPS), len(self.gi) - 2); c = self.gc[self.gi[i]:self.gi[i + 1]]; o = c - self.gm; w = (np.abs(o[:, 1]) < 200) & (o[:, 1] > -9); c, o = c[w], o[w]; im, _ = self.vox(c, [COL[0] if q > 14 else (150, 150, 152) for q in o[:, 1]], self.gm + np.array([0, 78 - 5 * u, 0]), .26 + .14 * u, .30, 10.6, 960, 520); d = ImageDraw.Draw(im); self.head(d, "図 1", "宇宙船の銃", "A gun of period 48 and its stream of spaceships"); text(d, 96, 850, "■ 銃", 25, (150, 150, 152)); text(d, 190, 850, "■ 宇宙船", 25, tuple(COL[0].astype(int))); return im
-        az = lambda t: .62 + .0062 * (t - 64)                               # 全体の場面は、ゆっくり回し続ける
+        az = lambda t: .62 + .0062 * (t - 52)                               # 全体の場面は、ゆっくり回し続ける
         if name == "all":
-            im, d = self.machine(384 * int(s * 2), az(56 + s), .5, 1.05 + .06 * u, (f(.3, 2), f(2, 2), f(4, 2), f(6, 2), f(2, 2)), ring=f(8)); self.head(d, "図 2", "加算機の全体", "The whole machine: about 1.79 million cells at the start"); x, y = 1430, 230; text(d, x, y, "凡例", 25, GOLD, w=500); d.line([x, y + 26, W - 96, y + 26], fill=RULE)
+            im, d = self.machine(384 * int(s * 2), az(44 + s), .5, 1.05 + .06 * u, (f(.3, 2), f(2, 2), f(4, 2), f(6, 2), f(2, 2)), ring=f(8)); self.head(d, "図 2", "加算機の全体", "The whole machine: about 1.79 million cells at the start"); x, y = 1430, 230; text(d, x, y, "凡例", 25, GOLD, w=500); d.line([x, y + 26, W - 96, y + 26], fill=RULE)
             for i, (n, e) in enumerate((("論理の列", "次に何をするかを決める"), ("中継の列", "信号を運ぶ"), ("カウンターへの列", "数を増減し、0 を調べる"), ("始まりの合図", "はじめに 1 度だけ働く"))):
                 k = f(.3 + 2 * i, 1.4); Y = y + 74 + 92 * i; d.rectangle([x, Y - 11, x + 22, Y + 11], fill=mix(COL[i], k)); text(d, x + 42, Y, n, 28, mix(INK, k), w=500); text(d, x + 42, Y + 38, e, 24, mix(SUB, k))
             k = f(8); text(d, x, y + 74 + 92 * 4, "◯ A, B", 28, mix(GOLD, k), w=500); text(d, x + 130, y + 74 + 92 * 4, "数を表すブロック", 25, mix(INK, k)); return im
@@ -164,7 +169,7 @@ class Film:
         name, a, b = next(x for x in SHOT if t < x[2]); im = self.shot(name, (t - a) / (b - a), t - a); d = ImageDraw.Draw(im)
         for p, q, s in self.cap:
             if p <= t < q:
-                k = ease((t - p) / .5) * ease((q - t) / .4); d.line([W / 2 - 34, 928, W / 2 + 34, 928], fill=mix(GOLD, k, (8, 9, 15)), width=2); text(d, W / 2, 984, s, 38, mix(INK, k, (8, 9, 15)), "mm", 500, 1)
+                k = ease((t - p) / .5) * ease((q - t) / .4); d.line([W / 2 - 34, 928, W / 2 + 34, 928], fill=mix(GOLD, k, (17, 27, 49)), width=2); text(d, W / 2, 984, s, 38, mix(INK, k, (17, 27, 49)), "mm", 500, 1)
         same = {("all", "run1"), ("run3", "halt")}; i = [x[0] for x in SHOT].index(name); k = 1.                # 場面の間は、黒を通してつなぐ
         k = min(k, 1 if i and (SHOT[i - 1][0], name) in same else ease((t - a) / (.6 if i else 2.))); k = min(k, 1 if i + 1 < len(SHOT) and (name, SHOT[i + 1][0]) in same else ease((b - t) / (.45 if i + 1 < len(SHOT) else 3.)))
         return im if k >= 1 else Image.eval(im, lambda v: int(v * k))
@@ -194,7 +199,7 @@ def main(path, rec, music, out, only=None):
     N = SHOT[-1][2] * FPS; K = 24; cut = [N * i // K for i in range(K + 1)]; ps = [out.replace(".mp4", f"_p{i:02d}.mp4") for i in range(K)]
     with Pool(int(os.environ.get("NP", 6)), maxtasksperchild=4) as P:
         assert not any(P.map(part, [(args, cut[i], cut[i + 1], ps[i]) for i in range(K)], chunksize=1))
-    open(out + ".txt", "w").write("".join(f"file '{os.path.basename(p)}'\n" for p in ps)); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", out + ".txt", "-i", music, "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-shortest", out], check=True)
+    open(out + ".txt", "w").write("".join(f"file '{os.path.basename(p)}'\n" for p in ps)); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", out + ".txt", "-i", music, "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "256k", "-movflags", "+faststart", "-shortest", out], check=True)
     [os.remove(p) for p in ps + [out + ".txt"]]
 
 
