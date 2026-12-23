@@ -112,10 +112,11 @@ if __name__ == "__main__":
         g += every; N.run(g // b.n)
         for a, c in N.hist[nh:]:
             print("★ 数", c, "世代", a, "コマ", round(a / FR, 2), sec(), "秒", flush=True)
-        nh = len(N.hist); bad, k = agree(E, D, n0, F, T0 + g, G, ev); tot += k
+        nh = len(N.hist)                                                  # 論理の計算は、いまのコマの少し先まででよい（この時刻に飛んでいる枠は、全部入る）
+        f = min(F, g // FR + 6); bad, k = agree(E, D, n0, f, T0 + g, G, ev); tot += k
         if bad:
             raise RuntimeError(f"世代 {g}：論理の予想と違う {len(bad)} 件 {bad[:5]}")
-        h = signal(E, D, n0, F, T0 + g); lit = any(v[1] for v in h.values()); assert all(v[2] for v in h.values()), h; print("照合", tot, "隻 ★ 一致 世代", g, "コマ", round(g / FR, 2), "変化", E.work, "組", E.evals, "線", len(E.lines), "点", len(E.cur), "合図", h if lit else "なし", "Board との比べ", au, sec(), "秒", mem(), "GB", flush=True)
+        h = signal(E, D, n0, f, T0 + g); lit = any(v[1] for v in h.values()); assert all(v[2] for v in h.values()), h; print("照合", tot, "隻 ★ 一致 世代", g, "コマ", round(g / FR, 2), "変化", E.work, "組", E.evals, "線", len(E.lines), "点", len(E.cur), "合図", h if lit else "なし", "Board との比べ", au, sec(), "秒", mem(), "GB", flush=True)
         if lit and first is None:
             first = dict(gen=g, lines=h); stop = g + halt_wait(D)             # 合図のあと、始まった ±1 が済むまで待って、答えを読む
         json.dump(dict(layout=path, start=n0, T0=T0, gens=g, start_cells=pop, chunks=len(x), counts=N.hist, logic=end, compared=tot, mismatches=0, local_board_checks=au[0], local_board_cells=au[1], halt=first, halt_at_start=h0, changes=E.work, groups=E.evals, seconds=sec(), program="logic36_u22.py + logic36_events.py"), open(out, "w"))
