@@ -21,7 +21,7 @@
 \newcommand{\AuthorName}{[Author name]}\newcommand{\AuthorAff}{[Affiliation]}\newcommand{\AuthorMail}{[e-mail]}
 \InputIfFileExists{author_en}{}{}
 \author{\AuthorName\\ {\normalsize \AuthorAff}\\ {\normalsize \AuthorMail}}
-\date{Draft, 23 December 2026}
+\date{Draft, 24 December 2026}
 
 \begin{document}
 \maketitle
@@ -41,7 +41,7 @@ Conway's Game of Life is computationally universal. The classical argument encod
 
 Bays~\cite{bays87} searched for three-dimensional analogues of Life and proposed the rules 4,5/5 and 5,6,7/6. He expected native guns to be hard to find, but noted that any gun in three dimensions would open the way to building purposeful patterns. The rule \Rule{} studied here is one of the many rules listed in his later note~\cite{bays06}.
 
-\paragraph{Contribution.} We give a construction that turns every counter machine and input into a \emph{finite} pattern of rule \Rule{} that simulates it (Theorem~\ref{thm:main}). The conditions of Durand and R\'oka are fixed explicitly in Table~\ref{tab:sim}. The local cases are checked exhaustively by computer, and complete machines have been run (Section~\ref{sec:runs}). We also lay out a universal machine with 22 instructions and test its circuit at the logic level (Section~\ref{sec:u22}).
+\paragraph{Contribution.} We give a construction that turns every counter machine and input into a \emph{finite} pattern of rule \Rule{} that simulates it (Theorem~\ref{thm:main}). The conditions of Durand and R\'oka are fixed explicitly in Table~\ref{tab:sim}. The local cases are checked exhaustively by computer, and complete machines have been run (Section~\ref{sec:runs}). We also lay out a universal machine with 22 instructions, test its circuit at the logic level, and evolve it from finite initial patterns until it halts (Section~\ref{sec:u22}).
 
 \paragraph{Related work.}
 \emph{Infinite backgrounds.} In 5,6,7/6, Bays' ``time--space barrier'' confines a copy of two-dimensional Life between periodic walls~\cite{bays87}, and the same idea works for 5,7/6. These rules therefore inherit the universality of Life if infinitely many live cells are allowed. Imai, Oroji and Kubota~\cite{imai} exhibit candidates for weak universality, via rule~110~\cite{cook}, in a three-dimensional Larger-than-Life rule of radius~4.
@@ -237,7 +237,7 @@ U22 (compiled) & 22 & 8 & 76\,800 & 1\,620 & 1\,660\\\bottomrule
 
 \section{Running complete machines}\label{sec:runs}
 
-We evolved complete machines from their finite initial patterns. The runs of the universal machine are described in Section~\ref{sec:u22}. In this section only \textsf{multiply} on $(2,2,0,0)$ was run with the method described there. The only cells removed during the other runs were ships that had passed their last collision and ships fired backwards, neither of which can meet anything again. At regular intervals the ships on the board, except those in the middle of a collision, were compared one by one with the prediction of the logical formulas. No mismatch remained in any run. In the run of \textsf{copy}, one reported difference was traced to the comparison program, which did not exclude a ship in the middle of a collision with a still life at value~0; the program was corrected, and the runs of \textsf{multiply} on $(1,2,0,0)$ and $(2,1,0,0)$ were continued with the corrected program from the boards saved at generation 480\,000.
+We evolved complete machines from their finite initial patterns. The runs of the universal machine are described in Section~\ref{sec:u22}. Of the runs in Table~\ref{tab:runs}, only \textsf{multiply} on $(2,2,0,0)$ used the method described there, which removes no ships. The only cells removed during the other runs were ships that had passed their last collision and ships fired backwards, neither of which can meet anything again. At regular intervals the ships on the board, except those in the middle of a collision, were compared one by one with the prediction of the logical formulas. No mismatch remained in any run. In the run of \textsf{copy}, one reported difference was traced to the comparison program, which did not exclude a ship in the middle of a collision with a still life at value~0; the program was corrected, and the runs of \textsf{multiply} on $(1,2,0,0)$ and $(2,1,0,0)$ were continued with the corrected program from the boards saved at generation 480\,000.
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.72\textwidth]{../paper_fig_en/fig4_layout.png}
@@ -285,6 +285,8 @@ Hence a program can be supplied as the height of a still life, without changing 
 \end{figure}
 
 \paragraph{Layout.} Figure~\ref{fig:u22} shows the layout of U22 produced by the compiler. It has 1\,620 lines and 1\,660 collisions, and it passes the checks of the logical formulas and of the spacing in Section~\ref{sec:checks}. By Lemma~\ref{lem:checked} it simulates U22.
+
+\paragraph{Reading an index.} We summarised the instruction table as follows. Let $x$ be the value of $R_1$. The machine advances a position $m=1,2,3,\dots$ and puts $\rho=(x\bmod m)+1$. If $\rho=m$, the position is blank and is skipped. Otherwise write $\rho=3k+c$ with $c\in\{0,1,2\}$. The machine moves $m$ back by $\rho$ and acts according to~$c$. For $c=2$ it increments $R_2$ and $R_3$. For $c=1$ it decrements $R_3$, or increments $R_0$ if $R_3=0$. For $c=0$ it decrements $R_2$, or, if $R_2=0$, decrements $R_0$ when it is positive. If $k=0$ it then halts, except after the increment or the decrement of $R_0$; otherwise it goes on to a later non-blank position determined by~$k$. This summary, with the exact rule for $k$, was compared with direct execution of the table for $x\le11\,321$ and $R_2\in\{0,1,2,5\}$. In all 12\,316 cases in which it halts, the final values and the numbers of executed instructions agree.
 
 \paragraph{Logic-level runs.} We ran the circuit of this layout until it halted, tracking only which slots are occupied and not the cells. For all seven inputs in Table~\ref{tab:u22}, the order of the increments and decrements and the final values of all 8 counters agree with a direct execution of the instruction table. The six inputs that set only $R_1$ and $R_2$ use 17 of the 22 instructions. The last input was found by a computer search over all eight values so that every instruction is used; it does not encode a program. These runs test the wiring; the computations themselves are of no interest.
 

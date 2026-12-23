@@ -95,3 +95,17 @@ def test_logic_uses_64_bit_times():
     import numpy as np
     from logic36_logic import phases, read_layout, simulate
     D = read_layout(VF.LAYOUTS["move_layout"]); _, S, _ = simulate(D, [1, 0], 3, 0); assert phases(D).dtype == np.int64 == S.dtype
+
+
+def test_u22_program_code():
+    """番号の読み方（logic36_u22_code.py）が、命令表をそのまま実行した答え・命令の数と同じ。番号 323 は 2 命令のプログラムで、答えは 1"""
+    import numpy as np
+    from logic36_compile import MACHINES
+    from logic36_logic import reference
+    from logic36_u22_code import code, show, table, prog
+    T = prog(); halted = 0
+    for x in range(0, 700):
+        for y in (0, 3):
+            n, c, _ = code(x, y, 100); a, b = table(T, np.array([0, x, y, 0, 0, 0, 0, 0]), n if n > 0 else 20000); assert (a == n and (b == c).all()) if n > 0 else a < 0; halted += n > 0
+    assert halted > 200 and [v[0] for v in show(323, 8)] == [5, 7]
+    c, tr, j = reference(MACHINES["u22"], [0, 323, 0, 0, 0, 0, 0, 0], 10 ** 5); assert j == "H" and len(tr) == 31023 and c == [1, 323, 1, 1, 0, 0, 5, 0] == code(323, 0, 100)[1].tolist()
