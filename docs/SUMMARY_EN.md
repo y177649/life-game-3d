@@ -24,7 +24,7 @@ The sliding-block idea is not new; it goes back to Conway and was used by Hicker
 - Collisions: 731 collision types, each with every possible pattern of neighbouring ships and gaps. 730 pass and the failing one is not used.
 - Counter: after +1, −1 and the zero test, the module returns to exactly the same state apart from the position of the block.
 - Wiring: a lemma shows that any two signal lines can be connected with the required timing. Its finite part (135,000 residue classes for each of 72 cases) was checked exhaustively.
-- Layouts: a small compiler turns a program into a layout. For the 22-instruction universal machine U22 (derived from Korec 1996) the layout has 1620 lines and 1660 collisions. Its logic and spacing pass the checks. It has also been run cell by cell from 460,819,402 live cells for about 2.8×10^8 generations until it halted (R1 = 1, all other counters 0); all 41 counter operations and the final values agree with the instruction table. The input is tiny and the output is 0, so this tests the wiring rather than computing anything of interest.
+- Layouts: a small compiler turns a program into a layout. For the 22-instruction universal machine U22 (derived from Korec 1996) the layout has 1620 lines and 1660 collisions. Its logic and spacing pass the checks. It has also been run cell by cell from 460,819,402 live cells until it halted, on three inputs (R1, R2) = (1,0), (5,2) and (7,3), for up to 1.2×10^9 generations; all 41, 182 and 185 counter operations and the final values agree with the instruction table. The inputs are tiny and the outputs are 0, so this tests the wiring rather than computing anything of interest.
 
 **A machine that has been run**
 
