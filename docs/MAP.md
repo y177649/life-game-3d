@@ -37,7 +37,7 @@ life-game-3d/
 │   ├─ cloud_results/         分担したクラウドのセッションの結果（double.md：`double` の丸ごとの計算）
 │   ├─ PROOF_TURING.md        3,6/5 のチューリング完全性の証明（人の確認前）
 │   ├─ REVIEW_GUIDE.md        証明を確かめてくれる人への案内
-│   ├─ paper/                 投稿用の形の論文（LaTeX）。paper_ja.tex と paper_en.tex。表の数 rows_runs.tex と文献 refs.tex は共通
+│   ├─ paper/                 投稿用の形の論文（LaTeX）。paper_ja.tex と paper_en.tex。補題の証明の全文は appendix_ja.tex と appendix_en.tex。表の数 rows_runs.tex と文献 refs.tex は共通
 │   ├─ paper_fig_en/          英語の論文の図（`FIG_LANG=en` を付けて logic36_paper_figs.py）
 │   ├─ TEACHER_SUMMARY.md     先生用の 2 ページのまとめ（新規性、発表先の候補、AI の関わり）
 │   ├─ PAPER_DRAFT.md         日本語の論文の下書き
