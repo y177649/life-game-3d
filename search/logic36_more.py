@@ -2,7 +2,12 @@
   copy：A を 1 減らすたびに B と C を 1 ずつ増やし、A が 0 なら止まる（カウンター 3 個）
   mul ：C に A×B を足す。D は補助で、B の数を戻すのに使う（カウンター 4 個、入れ子のくり返し）
 usage: python -X utf8 logic36_more.py wire 出力先 機械 N 種 CPU秒 [範囲]     合格した配置だけを 出力先/機械_N_種_範囲.json.gz に保存する
-       python -X utf8 logic36_more.py info 置き方 はじめの数,… [コマの数の上限]    検査をやり直し、論理の計算（命令表をじかに読む計算とも比べる）と、止まった合図が見える世代"""
+       python -X utf8 logic36_more.py info 置き方 はじめの数,… [コマの数の上限]    検査をやり直し、論理の計算（命令表をじかに読む計算とも比べる）と、止まった合図が見える世代
+       python -X utf8 logic36_more.py watch 置き方 はじめの数,… コマの数 記録.json    logic36_delta.py の途中の形を見張り、合図が見える時間になったら写して logic36_halt.py で調べる。結果は 記録_halt.out"""
+import json
+import os
+import shutil
+import subprocess
 import sys
 import time
 
@@ -41,6 +46,17 @@ if __name__ == "__main__":
         c, n = check(FZ.DIR, D)[0], LG.netlist(D); ok = not c and not n; print(name, N, seed, span, "★ check と netlist に合格" if ok else f"不合格 {c[:4]} {n[:4]}", "列", len(D["L"]), "衝突", len(D["kill"]), round(time.time() - t), "秒", flush=True)
         if ok:
             FZ.save(D, f"{out}/{name}_{N}_{seed}_{span}.json.gz")
+    elif sys.argv[1] == "watch":
+        path, n0, F, rec = sys.argv[2:6]; R.init(FZ.DIR); (n, lo, hi, _), = halt_window(settle(LG.read_layout(path)), [int(x) for x in n0.split(",")], int(F)); assert n == "Z0"; base = rec[:-5]; print("合図が見える世代", lo, hi, flush=True)      # logic36_halt.py は列 Z0 だけを見る
+        while True:
+            time.sleep(20)
+            try:
+                g = json.load(open(rec))["gens"]
+            except OSError:
+                continue
+            assert g < hi - 1500, f"見える時間を過ぎた {g}"
+            if g > lo + 1000:                                               # 途中の形は、書き終えてから名前を変えて置かれるので、いつ写してもよい
+                shutil.copy(base + "_now.npz", base + "_halt.npz"); r = subprocess.run([sys.executable, "-X", "utf8", "logic36_halt.py", FZ.DIR, path, n0, F, base + "_start.npy", base + "_halt.npz"], capture_output=True, text=True, encoding="utf8"); open(base + "_halt.tmp", "w", encoding="utf8").write(r.stdout + r.stderr); os.replace(base + "_halt.tmp", base + "_halt.out"); print(r.stdout, r.stderr[-500:], flush=True); break
     else:
         R.init(FZ.DIR); D = LG.read_layout(sys.argv[2]); n0 = [int(x) for x in sys.argv[3].split(",")]; F = int(sys.argv[4]) if len(sys.argv) > 4 else 60; bad, st, _ = check(FZ.DIR, D); nl = LG.netlist(D); print("check", "★ 合格" if not bad else bad[:5], "netlist", "★ 合格" if not nl else nl[:5], st, "N", D["N"])
         D = settle(D); end, log = LG.simulate(D, n0, F); regs = sorted(D["regs"]); ops, c, h = FZ.direct(D["prog"], dict(zip(regs, n0)), F)
