@@ -38,6 +38,13 @@ def test_halt_wait():
     D = read_layout(VF.LAYOUTS["move_layout"]); F = 48 * D["N"]; Q, t = D["base"][1]; D["base"][1] = (Q, t + 4 * F); assert 2.5 * F < halt_wait(D) < 3.5 * F
 
 
+@pytest.mark.parametrize("start,end", [([1, 0], [0, 0]), ([3, 0], [2, 0]), ([0, 0], [0, 1])])
+def test_halt_after_last_operation(start, end):
+    """止まる命令自身の ±1 が、合図のあとに来る機械 dechalt：待ち時間が 0 でなく、論理の計算の答えが正しい"""
+    from logic36_logic import halt_wait, read_layout, simulate
+    D = read_layout(VF.LAYOUTS["dechalt_layout"]); assert halt_wait(D) == 211936 and simulate(D, start, 6)[0] == end
+
+
 @pytest.mark.parametrize("seed", range(4))
 def test_cluster_board_equals_direct(seed):
     """塊ごとの計算（logic36_cluster）が、普通の計算と全セルで一致する。塊が近づいたり離れたりするように、宇宙船と乱数の塊を散らす"""

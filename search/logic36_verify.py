@@ -20,7 +20,7 @@ from multiprocessing import get_context
 
 import numpy as np
 
-DIR = "runs/logic36_parts"; OUT = os.environ.get("OUT", "results/verify"); LAYOUTS = {n: f"runs/logic_3-6-5_{n}.json.gz" for n in ("u22_layout", "move_layout", "double_layout", "addmachine_layout", "addmachine_layout_b")}
+DIR = "runs/logic36_parts"; OUT = os.environ.get("OUT", "results/verify"); LAYOUTS = {n: f"runs/logic_3-6-5_{n}.json.gz" for n in ("u22_layout", "move_layout", "double_layout", "addmachine_layout", "addmachine_layout_b", "copy_layout", "mul_layout", "dechalt_layout")}
 
 
 def layouts(o=DIR, names=LAYOUTS):
