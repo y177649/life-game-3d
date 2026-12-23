@@ -54,8 +54,7 @@ RESEARCH_LOG の 73〜79 節はクラウドが使う。ローカルで書き足�
 
 ## このあとクラウドですること
 
-1. 11 回目の直し（文だけ）を、別の AI に見直させる。
-2. A・B・`move` の結果を取り込み、PROOF_TURING・PAPER_DRAFT・STATUS に反映する。
+1. A・B・`move` の結果を取り込み、PROOF_TURING・PAPER_DRAFT・STATUS に反映する。
 
 ## ユーザーの判断待ち
 
