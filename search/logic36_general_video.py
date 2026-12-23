@@ -178,7 +178,7 @@ def card(title, lines, small=()):
         text(d, W / 2, y, s, 34, SUB, "mm"); y += 62
     y += 20
     for s in small:
-        text(d, W / 2, y, s, 26, DIM, "mm"); y += 46
+        text(d, W / 2, y, s, 28, (140, 152, 178), "mm"); y += 48
     return im
 
 
@@ -275,7 +275,7 @@ def close(i, r, up, done):
         col = np.array(GOLD if still[n] else (110, 185, 255), float)
         for f, s in F:
             q = pr(CUBE[list(f)] + c[n]); d.polygon([tuple(v) for v in q], fill=tuple(int(v * s) for v in col), outline=tuple(int(v * s * .55) for v in col))
-    text(d, 56, 58, f"カウンター {NAME[r]} を {'＋1' if up else '−1'} する所を、近くで見る", 40, w="Bold"); text(d, 56, 108, "黄色の 4 つのセルの高さが、数を表す。下から来る宇宙船（青）が当たって、1 目盛り" + ("上げる" if up else "下げる"), 23, SUB); text(d, W - 56, 58, f"第 {i:,} 世代", 26, SUB, "rm"); text(d, 1330, 470, NAME[r], 110, SUB, "mm"); text(d, 1530, 460, str(now), 260, GOLD, "mm", "Bold"); text(d, W - 56, 1020, "全部のセルを計算した記録", 20, DIM, "rm"); return im
+    text(d, 56, 58, f"カウンター {NAME[r]} を {'＋1' if up else '−1'} する所を、近くで見る", 40, w="Bold"); text(d, 56, 108, "黄色の 4 つのセルの高さが、数を表す。下から来る宇宙船（青）が" + ("何度も当たって、1 目盛り上げる" if up else "当たって、1 目盛り下げる"), 23, SUB); text(d, W - 56, 58, f"第 {i:,} 世代", 26, SUB, "rm"); text(d, 1330, 470, NAME[r], 110, SUB, "mm"); text(d, 1530, 460, str(now), 260, GOLD, "mm", "Bold"); text(d, W - 56, 1020, "全部のセルを計算した記録", 20, DIM, "rm"); return im
 
 
 def still_machine(path, az):
