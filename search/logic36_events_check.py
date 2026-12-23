@@ -1,5 +1,6 @@
 """3,6/5：logic36_events.py の計算を、logic36_delta.py の途中の形（全部のセル）と、数の変わった世代の記録に比べる。
-usage: python -X utf8 logic36_events_check.py DIR 置き方 はじめの形.npy（か、塊に分けたもの .pkl） 記録.json 途中の形.npz…"""
+usage: python -X utf8 logic36_events_check.py DIR 置き方 はじめの形.npy（か、塊に分けたもの .pkl） 記録.json 途中の形.npz…
+       python -X utf8 logic36_events_check.py random 種 秒      無作為な盤面（穴のある宇宙船の列、でたらめな塊）を、Board と毎歩、全部のセルで比べる"""
 import json
 import pickle
 import sys
@@ -9,6 +10,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import logic36_r110 as R
+from logic36 import GP
 from logic36_cluster import Board
 from logic36_compile import module
 from logic36_delta import cullmask
@@ -68,7 +70,31 @@ class Count:
     quiet = 0
 
 
+def random_boards(seed, sec, least=0, steps=60):
+    from logic36_circuit import SH
+    t0, k, n, skip, ev = time.time(), 0, 0, 0, 0
+    while time.time() - t0 < sec or k < least:
+        r = np.random.default_rng([seed, k]); k += 1; L = int(r.integers(60, 160)); c = []; A = list(SH)
+        for _ in range(int(r.integers(2, 9))):                              # 48 世代ごとの宇宙船の列。まん中あたりで交わる
+            d = A[int(r.integers(len(A)))]; q = r.integers(-12, 13, 3); u = int(r.integers(0, 960)); c += [SH[d].at(u - GP * j) + q for j in np.flatnonzero(r.random(int(r.integers(2, 25))) < r.uniform(.3, 1))]
+        for _ in range(int(r.integers(0, 8))):
+            z = int(r.integers(3, 9)); c.append(np.argwhere(r.random((z,) * 3) < r.uniform(.1, .5)) + r.integers(-L, L, 3))
+        c = [x for x in c if len(x)]; a, b = Board(), Board(); u = np.unique(np.concatenate(c), axis=0) if c else np.zeros((0, 3), np.int64); a.add(u); b.add(u)
+        if not len(a.id):
+            continue
+        try:
+            E = Events(np.c_[b.id, b.pos], b)
+            for i in range(steps):
+                E.run(i); assert np.array_equal(code(a.cells()), code(cells(b, E.rows()))), (seed, k, i); n += 1; a.step()
+        except NotImplementedError:
+            skip += 1; continue
+        ev += E.work
+    print("無作為な盤面", k, "比べた回数", n, "変化", ev, "並んで飛ぶ 2 隻が影響しあうので途中でやめたもの", skip, "★ 全部のセルが一致"); return n
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "random":
+        random_boards(int(sys.argv[2]), float(sys.argv[3])); sys.exit()
     o, path, f, js = sys.argv[1:5]; R.init(o); D = settle(read_layout(path)); G = check(o, D)[2]; e = {n: [] for n in D["L"]}; J = json.load(open(js)); B = np.array(module(o)[0].D["block"], np.int64)
     for a, ka, c, kb, m in D["kill"]:
         e[a].append(ka); e[c].append(kb)

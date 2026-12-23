@@ -217,7 +217,7 @@ class Events:
         o = l.orb; u, m = divmod(j, 5); f = o["off"][m]; p = [0, 0, 0]; p[o["a"]] = o["s"] * (15 * u + l.x0) + int(f[o["a"]]); p[o["tr"][0]] = l.tr[0] + int(f[o["tr"][0]]); p[o["tr"][1]] = l.tr[1] + int(f[o["tr"][1]]); return o["ids"][m], tuple(p)
 
     def line(self, k, j):
-        l = Line(); l.i = len(self.lines); l.orb = self.orbs[k[0]]; l.tr = k[1:3]; l.x0 = k[3]; l.ph = k[4]; l.lo = j; l.hard = False; l.slow = []; l.node = {}; l.seg = {j: ([], [])}; l.ax = l.orb["a"]; l.par = {}; self.lkey[k] = l; self.keys.append(k); self.lines.append(l); lo, hi = self.tubebox(l); self.tube.add(lo, hi, l); self.connect(l, j, None); return l
+        l = Line(); l.i = len(self.lines); l.orb = self.orbs[k[0]]; l.tr = k[1:3]; l.x0 = k[3]; l.ph = k[4]; l.lo = j; l.hard = set(); l.slow = []; l.node = {}; l.seg = {j: ([], [])}; l.ax = l.orb["a"]; l.par = {}; self.lkey[k] = l; self.keys.append(k); self.lines.append(l); lo, hi = self.tubebox(l); self.tube.add(lo, hi, l); self.connect(l, j, None); return l
 
     def tubebox(self, l):
         """線が通りうる所の箱（進む向きには、ずっと先まで）"""
@@ -277,7 +277,9 @@ class Events:
                 for k in range(u, u + 72, K):
                     v = self.touch(i, p, *self.pos(m, k))
                     if v:
-                        f.setdefault(j, []).append((k - j, v)); g.setdefault(k % 60, []).append((j - k, v)); hard = v == 2; l.hard |= hard; m.hard |= hard
+                        f.setdefault(j, []).append((k - j, v)); g.setdefault(k % 60, []).append((j - k, v))
+                        if v == 2:                                          # 60 歩のどこかで影響しうる組（alone で調べる）
+                            l.hard.add((m.i, k - j)); m.hard.add((l.i, j - k))
             l.par[m.i], m.par[l.i] = f, g
         if l.par[m.i]:
             for x in (l, m):
@@ -312,11 +314,10 @@ class Events:
 
     def alone(self, l, j, t, C):
         """並んで飛ぶ線の、影響しうる相手が同時にいないこと。同じ速さで飛ぶので、点から出た所で確かめれば、次の点までずっと正しい"""
-        for i, f in l.par.items():
+        for i, d in l.hard:
             m = self.lines[i]
-            for d, v in f.get(j % 60, ()):
-                if v == 2 and j + d >= m.lo and self.value(m, j + d, t, C):
-                    raise NotImplementedError(f"時刻 {t}：影響しあう 2 隻が並んで飛んでいる（線 {l.i} と {i}）")
+            if j + d >= m.lo and self.value(m, j + d, t, C):
+                raise NotImplementedError(f"時刻 {t}：影響しあう 2 隻が並んで飛んでいる（線 {l.i} と {i}）")
 
     def place(self, i, p, ph):
         """線でない塊の場所の点"""
@@ -398,16 +399,15 @@ class Events:
                     for x in h:
                         heapq.heappush(self.heap, (x + b - a, l.i, b))
             if l.hard:
-                for j in J.tolist():
-                    for i, f in l.par.items():
-                        for d, v in f.get(j % 60, ()):
-                            Q = G.get(self.keys[i], ()); assert not (v == 2 and len(Q) and (Q == j + d).any()), "影響しあう 2 隻が、はじめから並んで飛んでいる"
+                for i, d in l.hard:
+                    if len(np.intersect1d(J + d, G.get(self.keys[i], []))):
+                        raise NotImplementedError("影響しあう 2 隻が、はじめから並んで飛んでいる")
             for j, x in l.node.items():
                 if self.ph[x] == 0:
                     q = np.searchsorted(J, j)
                     if q < len(J) and J[q] == j:
                         self.now[x] = 1
-        self.done = -1; self.given = list(self.now)
+        self.done = -1
 
     # ---- 計算
     def hot(self, x, val):
@@ -493,8 +493,11 @@ class Events:
                         if q < len(l.slow):
                             heapq.heappush(self.heap, (t + l.slow[q] - a, l.i, l.slow[q]))
             if t == K:
-                for x in self.given:
-                    C.setdefault(x, 0)
+                for x in range(len(cur)):                                   # 1 周前からいる点：線を流れてきたか、組の計算から出てきたのでなければ、もういない
+                    if self.ph[x] == 0 and cur[x] and x not in C:
+                        l, j = self.at[x]; C[x] = 0
+                        if isinstance(l, Line) and j > l.lo and j - 1 not in l.node:
+                            q = bisect.bisect_left(l.slow, j); a = l.lo if q == 0 else l.slow[q - 1] + 1; h, v = l.seg[a]; u = bisect.bisect_right(h, t - (j - a)); C[x] = v[u - 1] if u else 0
         for i, j in self.check:
             self.alone(self.lines[i], j, t, C)
         self.check = []; T = {x: v for x, v in C.items() if cur[x] != v}; self.t = t; self.first = set()
