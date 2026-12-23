@@ -51,6 +51,12 @@ def test_cluster_board_equals_direct(seed):
     assert len(e) > 50
 
 
+def test_delta_equals_cluster():
+    """48 世代前と違う所だけの計算（logic36_delta）が、取り除きも含めて、前の版（logic36_cluster）と全セルで一致する"""
+    from logic36_delta_check import random_boards
+    assert random_boards(1, 0, 12) == 360
+
+
 def test_independent_program():
     """numpy だけで書いた別の計算：公開している形が合格し、乱数の盤面でいつもの計算と一致する"""
     import logic36_independent as I
