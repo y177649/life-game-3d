@@ -12,9 +12,10 @@ import numpy as np
 import logic36_r110 as R
 from logic36 import GP, P
 from logic36_circuit import SH
+from logic36_cluster import Board
 from logic36_compare import HIT
 from logic36_compile import module
-from logic36_events import Events
+from logic36_events import Events, Line
 from logic36_events_check import Count
 from logic36_layout_proof import settle
 from logic36_logic import halt_wait, read_layout, simulate
@@ -86,20 +87,37 @@ def signal(E, D, n0, F, T):
     return out
 
 
+def audit(E, rng, k=6, r=420, steps=60):
+    """変化のあった場所を k か所選び、そのまわり（±r マス）を、いまの盤面から logic36_cluster.py の Board でも steps 歩進め、影響の届かない内側（±(r - 4 × 歩数)）の全部のセルを比べる。計算は steps 歩進む。(比べた回数, 比べたセルの数)"""
+    c = [E.at[x] for _, x in E.recent]; c = [np.array(E.pos(*a)[1] if isinstance(a[0], Line) else a[1]) for a in c]; c = [c[i] for i in rng.choice(len(c), min(k, len(c)), replace=False)]; cells = lambda q, w: np.concatenate([np.zeros((0, 3), np.int64)] + [E.b.shape[y[0]].astype(np.int64) + y[1:] - q for y in E.rows((q - w - 60, q + w + 60))]); W = []; n = 0
+    for q in c:
+        b = Board(); b.add(cells(q, r)); W.append(b)
+    for t in range(1, steps + 1):
+        E.run(E.done + 1)
+        for q, b in zip(c, W):
+            b.step(); w = r - 4 * t; u, v = (x[(np.abs(x) < w).all(1)] for x in (b.cells(), cells(q, w)))
+            if t % 5 == 0:
+                assert len(u) == len(v) and (u[np.lexsort(u.T)] == v[np.lexsort(v.T)]).all(), f"Board と違う：歩 {E.done} 場所 {q}"
+                n += len(u)
+    return len(c) * (steps // 5), n
+
+
 if __name__ == "__main__":
     o, path, n0, F, out = sys.argv[1], sys.argv[2], [int(x) for x in sys.argv[3].split(",")], int(sys.argv[4]), sys.argv[5]; R.init(o); D = settle(read_layout(path)); t0 = time.time(); FR = D["N"] * GP; every = int(sys.argv[6]) if len(sys.argv) > 6 else FR // 4 // 400 * 400; mem = lambda: round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6, 2); sec = lambda: round(time.time() - t0)
     end, log = simulate(D, n0, F); print("論理の計算：終わりの数", end, "1 コマ", FR, "世代", sec(), "秒", flush=True); b, x, T0, G, ev = build(o, D, n0); pop = int(b.cnt[x[:, 0]].sum()); print("はじめのセル", pop, "塊", len(x), sec(), "秒", mem(), "GB", flush=True)
-    E = Events(x, b); B = np.array(module(o)[0].D["block"], np.int64); N = Count(E, D, B); E.run(0); print("線", len(E.lines), "点", len(E.cur), sec(), "秒", mem(), "GB", flush=True); bad, k = agree(E, D, n0, F, T0, G, ev); assert not bad, bad[:5]; h0 = signal(E, D, n0, F, T0); print("はじめの形の照合 ★ 一致", k, "隻 合図", h0, flush=True); g = 0; tot = 0; first = None; nh = 0
+    E = Events(x, b); B = np.array(module(o)[0].D["block"], np.int64); N = Count(E, D, B); E.run(0); print("線", len(E.lines), "点", len(E.cur), sec(), "秒", mem(), "GB", flush=True); bad, k = agree(E, D, n0, F, T0, G, ev); assert not bad, bad[:5]; h0 = signal(E, D, n0, F, T0); print("はじめの形の照合 ★ 一致", k, "隻 合図", h0, flush=True); g = 0; tot = 0; first = None; nh = 0; rng = np.random.default_rng(1); au = [0, 0]
     while g < FR * F:
+        if g % FR == 0:                                                     # 1 コマに 1 回
+            au = [x + y for x, y in zip(au, audit(E, rng))]
         g += every; N.run(g // b.n)
         for a, c in N.hist[nh:]:
             print("★ 数", c, "世代", a, "コマ", round(a / FR, 2), sec(), "秒", flush=True)
         nh = len(N.hist); bad, k = agree(E, D, n0, F, T0 + g, G, ev); tot += k
         if bad:
             raise RuntimeError(f"世代 {g}：論理の予想と違う {len(bad)} 件 {bad[:5]}")
-        h = signal(E, D, n0, F, T0 + g); lit = any(v[1] for v in h.values()); assert all(v[2] for v in h.values()), h; print("照合", tot, "隻 ★ 一致 世代", g, "コマ", round(g / FR, 2), "変化", E.work, "組", E.evals, "線", len(E.lines), "点", len(E.cur), "合図", h if lit else "なし", sec(), "秒", mem(), "GB", flush=True)
+        h = signal(E, D, n0, F, T0 + g); lit = any(v[1] for v in h.values()); assert all(v[2] for v in h.values()), h; print("照合", tot, "隻 ★ 一致 世代", g, "コマ", round(g / FR, 2), "変化", E.work, "組", E.evals, "線", len(E.lines), "点", len(E.cur), "合図", h if lit else "なし", "Board との比べ", au, sec(), "秒", mem(), "GB", flush=True)
         if lit and first is None:
             first = dict(gen=g, lines=h); stop = g + halt_wait(D)             # 合図のあと、始まった ±1 が済むまで待って、答えを読む
-        json.dump(dict(layout=path, start=n0, T0=T0, gens=g, start_cells=pop, chunks=len(x), counts=N.hist, logic=end, compared=tot, mismatches=0, halt=first, halt_at_start=h0, changes=E.work, groups=E.evals, seconds=sec(), program="logic36_u22.py + logic36_events.py"), open(out, "w"))
+        json.dump(dict(layout=path, start=n0, T0=T0, gens=g, start_cells=pop, chunks=len(x), counts=N.hist, logic=end, compared=tot, mismatches=0, local_board_checks=au[0], local_board_cells=au[1], halt=first, halt_at_start=h0, changes=E.work, groups=E.evals, seconds=sec(), program="logic36_u22.py + logic36_events.py"), open(out, "w"))
         if first and g >= stop:
             print("止まった。答え", N.prev, "論理の計算", end, "★ 一致" if N.prev == end else "違う", flush=True); break

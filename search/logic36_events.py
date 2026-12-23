@@ -13,6 +13,7 @@
 比べる：logic36_events_check.py"""
 import bisect
 import heapq
+from collections import deque
 
 import numba as nb
 import numpy as np
@@ -88,7 +89,7 @@ class Events:
         """rows：時刻 0 の塊 (形の番号, 位置)。b：形の表を持つ Board"""
         self.b, self.n, self.w = b, b.n, 2 * b.n; self.orbs, self.oid = [], {}; self.lines, self.lkey, self.keys, self.tube = [], {}, [], Grow(); self.free, self.fkey = [Grow() for _ in range(K)], {}
         # 点ごと：cur（いちばん近い過去の周の 0/1）、adj（近い点）、at（線なら (線, j)、線でなければ (形, 位置)）、ph（時刻の余り）
-        self.cur, self.adj, self.at, self.ph, self.prim = [], [], [], [], []; self.t = -1; self.now = {}; self.check = []; self.first = set(); self.sz = []; self.heap = []; self.out, self.near_, self.fine, self.film, self.main = {}, {}, {}, {}, {}; self.work = self.evals = 0; self.watch = None; self.moved = []
+        self.cur, self.adj, self.at, self.ph, self.prim = [], [], [], [], []; self.t = -1; self.now = {}; self.check = []; self.first = set(); self.sz = []; self.recent = deque(maxlen=400); self.heap = []; self.out, self.near_, self.fine, self.film, self.main = {}, {}, {}, {}, {}; self.work = self.evals = 0; self.watch = None; self.moved = []
         self.begin(np.asarray(rows, np.int64))
 
     # ---- 形
@@ -503,7 +504,7 @@ class Events:
         self.check = []; T = {x: v for x, v in C.items() if cur[x] != v}; self.t = t; self.first = set()
         if not T:
             return
-        self.work += len(T); old = lambda z: cur[z]; new = lambda z: T.get(z, cur[z]); W = list(T); seen = set(W); so, sn = set(), set(); A, B = set(), set()
+        self.recent.append((t, next(iter(T)))); self.work += len(T); old = lambda z: cur[z]; new = lambda z: T.get(z, cur[z]); W = list(T); seen = set(W); so, sn = set(), set(); A, B = set(), set()
         for x in W:
             for val, s, out in ((old, so, A), (new, sn, B)):
                 if x not in s and val(x):
@@ -555,8 +556,16 @@ class Events:
 
     def rows(self, box=None):
         """時刻 done の塊の全部 (形, 位置)。box = (下の角, 上の角) があれば、位置がその中の塊だけ（飛び去った宇宙船は、いくらでも増えるため）"""
-        t = self.done; ph = t % K; out = [np.array([(self.at[x][0], *self.at[x][1]) if not isinstance(self.at[x][0], Line) else (lambda y: (y[0], *y[1]))(self.pos(*self.at[x])) for x in range(len(self.cur)) if self.ph[x] == ph and self.cur[x]], np.int64).reshape(-1, 4)]
-        for l in self.lines:
+        t = self.done; ph = t % K
+        if box is None:
+            S, M = [x for x in range(len(self.cur)) if self.ph[x] == ph and self.cur[x]], self.lines
+        else:                                                               # 箱の近くの点と線だけを見る
+            lo, hi = np.asarray(box[0], np.int64) - 40, np.asarray(box[1], np.int64) + 40; S, M = self.free[ph].close(lo, hi, 0), self.tube.close(lo, hi, 0)
+            for l in M:
+                y = sorted(int(l.orb["s"] * v[l.ax]) for v in box); S += [l.node[j] for j in l.slow[bisect.bisect_left(l.slow, 5 * (y[0] // 15 - 5)):bisect.bisect_left(l.slow, 5 * (y[1] // 15 + 5))]]
+            S = [x for x in S if self.ph[x] == ph and self.cur[x]]
+        out = [np.array([(self.at[x][0], *self.at[x][1]) if not isinstance(self.at[x][0], Line) else (lambda y: (y[0], *y[1]))(self.pos(*self.at[x])) for x in S], np.int64).reshape(-1, 4)]
+        for l in M:
             o = l.orb; J = []; j0, j1 = l.lo, FAR
             if box is not None:
                 if any(not box[0][d] - 40 <= v <= box[1][d] + 40 for d, v in zip(o["tr"], l.tr)):
