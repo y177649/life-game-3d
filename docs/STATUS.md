@@ -77,8 +77,8 @@
 ## 実行中のもの
 
 - **12月24日 0時37分に始めたもの（ローカルの PC、CPU 1 個ずつ）**：
-  - **U22 に番号 323 のプログラムを動かさせる計算**（約 1,670 億世代。PC が 1時19分〜20時10分に眠っていて、20時15分に 45,261 コマのうち 1,120 コマ。終わる見込みは 25 日の夕方〜夜で、まにあわないことがある。RESEARCH_LOG 99・101・103 節）。`search/` で `python -X utf8 -u logic36_events_long.py runs/logic36_parts runs/logic_3-6-5_u22_layout.json.gz 0,323,0,0,0,0,0,0 results/events/u22_323.json results/events/u22_start_323.pkl`。止まっていたら、同じ命令で続きから始まる（30 分ごとに保存）。
-  - 無作為に作った命令表の機械を、配線からセルの計算まで通す（102 節。確かめるプログラムを直して、24 日 21時04分から 40 分ぶん。`logic36_random_runs.py 1 2400`。24 日 21時43分までに 10 台とも合格。`results/events/random_1.log`）。
+  - **U22 に番号 323 のプログラムを動かさせる計算**（約 1,670 億世代。PC が 1時19分〜20時10分に眠っていて、20時15分に 45,261 コマのうち 1,120 コマ。21時45分に 3,616 コマ、1 コマ約 1.5 秒。この速さが続けば 25 日の午後 3 時ごろに終わる見込み。RESEARCH_LOG 99・101・103 節）。`search/` で `python -X utf8 -u logic36_events_long.py runs/logic36_parts runs/logic_3-6-5_u22_layout.json.gz 0,323,0,0,0,0,0,0 results/events/u22_323.json results/events/u22_start_323.pkl`。止まっていたら、同じ命令で続きから始まる（30 分ごとに保存）。
+  - 無作為に作った命令表の機械を、配線からセルの計算まで通す（102 節。確かめるプログラムを直して、24 日 21時04分から 40 分ぶん。`logic36_random_runs.py 1 2400`。24 日 21時43分までに 10 台とも合格。21時46分から、種 2〜4 を 1 時間ずつ（`random_2.log`〜`random_4.log`）。`results/events/random_1.log`）。
 
 - **12月23日 7 時 20 分の時点**（手元の PC、CPU。照合の不一致はどれも 0。ユーザーの外出で、作業はここで区切った）：
   - **`logic36_verify.py long`（626f835、`results/verify5`）は 52 項目すべて合格（12月24日 21時43分）**。前の 49 項目に、写す・掛け算・-1 の直後に止まる機械の配置を足した。衝突 731 種類の合否と箱も、前の記録と全部同じ。記録：`search/runs/logic_3-6-5_verify_long_summary_52.json`。
