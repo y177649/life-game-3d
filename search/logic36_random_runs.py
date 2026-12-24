@@ -31,9 +31,19 @@ def track(prog, n0, steps):
     return out, tr, k, j == "H"
 
 
+def reachable(p):
+    """0 番から届かない命令を除いて、番号とカウンターを詰める（証明の手順と同じ。動きは変わらない）"""
+    s, q = {0}, [0]
+    for j in q:
+        for x in p[j][2:]:
+            if x != "H" and x not in s:
+                s.add(x); q.append(x)
+    k = sorted(s); u = sorted({p[j][1] for j in k}); return [(p[j][0], u.index(p[j][1]), *["H" if x == "H" else k.index(x) for x in p[j][2:]]) for j in k]
+
+
 def pick(rng, stop):
     while True:
-        p = random_machine(rng); n0 = rng.integers(0, 4, len({i[1] for i in p})).tolist(); w, tr, k, h = track(p, n0, 12 if not stop else 200)
+        p = reachable(random_machine(rng)); n0 = rng.integers(0, 4, len({i[1] for i in p})).tolist(); w, tr, k, h = track(p, n0, 12 if not stop else 200)
         if h == stop and len(set(tr)) >= 2 and len(w) > 1 and (not stop or 3 <= k <= 14):
             return p, n0
 
@@ -56,10 +66,12 @@ if __name__ == "__main__":
     seed, sec, out = int(sys.argv[1]), float(sys.argv[2]), sys.argv[3]; part = float(sys.argv[4]) if len(sys.argv) > 4 else .25; setup(); R.init(DIR); rng = np.random.default_rng([36, seed]); res = []; t0 = time.time(); i = 0
     while time.time() - t0 < sec:
         stop = rng.random() >= part; p, n0 = pick(rng, stop); e = dict(seed=seed, number=i, prog=p, start=n0, halts=bool(stop)); t = time.time(); i += 1
-        for N_ in (4800, 9600):
-            D, bad, _, _ = wire([tuple(q) for q in p], N_, 1000 * seed + i, 60 + 10 * len(p))
-            if D is not None:
+        e["rejected"] = []
+        for N_, z in ((4800, 0), (4800, 1), (9600, 0), (9600, 1)):            # 配線できないか、間隔の検査に落ちたら、種とコマの長さを変える。落ちた理由は残す
+            D, bad, _, _ = wire([tuple(q) for q in p], N_, 1000 * seed + i + 500 * z, 60 + 10 * len(p)); why = check(DIR, D)[0] if D is not None else []
+            if D is not None and not why:
                 break
+            e["rejected"].append([N_, "配線" if D is None else "間隔", str((bad or why)[:3])[:400]]); D = None
         if D is None:
             e.update(ok=None, wired=False, reason=str(bad[:1]))
         else:
@@ -69,5 +81,5 @@ if __name__ == "__main__":
             except (AssertionError, NotImplementedError, LookupError, RuntimeError) as x:
                 e.update(ok=False, error=f"{type(x).__name__}: {str(x)[:300]}")
             e["ok"] = bool(e["ok"] and e["spacing"] and e["formulas"])
-        e["seconds"] = round(time.time() - t, 1); res.append(e); print(i, "★ 合格" if e["ok"] else "配線できず" if e["ok"] is None else "不合格 " + e.get("error", ""), "止まる" if stop else "止まらない", p, n0, "→", e.get("expected"), "増減", e.get("operations"), "セル", e.get("start_cells"), "照合", e.get("compared"), e["seconds"], "秒", flush=True); json.dump(res, open(out, "w"), default=lambda v: v.item() if hasattr(v, "item") else str(v))
+        e["seconds"] = round(time.time() - t, 1); res.append(e); print(i, "★ 合格" if e["ok"] else "配線できず" if e["ok"] is None else "不合格 " + e.get("error", ""), "止まる" if stop else "止まらない", p, n0, "→", e.get("expected"), "増減", e.get("operations"), "セル", e.get("start_cells"), "照合", e.get("compared"), e["seconds"], "秒", "やり直し", e["rejected"], flush=True); json.dump(res, open(out, "w"), default=lambda v: v.item() if hasattr(v, "item") else str(v))
     print("終わり", len(res), "合格", sum(e["ok"] is True for e in res), "不合格", sum(e["ok"] is False for e in res), "配線できず", sum(e["ok"] is None for e in res))
