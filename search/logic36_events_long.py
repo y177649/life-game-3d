@@ -1,8 +1,8 @@
 """3,6/5：カウンター機械の長い計算（万能機械 U22 に、番号 323 のプログラムを動かさせる。約 1,670 億世代）。計算は logic36_events.py（近似なし）で、宇宙船は 1 隻も取り除かない。
 logic36_events_run.py との違い：
   - もう使わない記録を捨てて（Events.prune）、メモリが増え続けないようにする。捨てた記録が必要になったら止まる
-  - カウンターの数が変わるたびに、命令表をそのまま実行した列の次の 1 つと比べる。違えばすぐ止まる（論理の計算の全体は、コマの数に比例してメモリを使うので、はじめの FIRST コマだけ、宇宙船 1 隻ずつの照合に使う）
-  - AUD コマごとに、変化のあった 6 か所のまわりの全部のセルを、Board の計算と 240 世代比べる
+  - カウンターの数が変わるたびに、命令表をそのまま実行した列の次の 1 つと比べる。違えばすぐ止まる（論理の計算の全体は、コマの数に比例してメモリを使うので、はじめの FIRST コマだけ、宇宙船 1 隻ずつの照合に使う。環境変数 CMP を決めると、そのあとも CMP コマごとに照合する：短い計算用）
+  - AUD コマ（環境変数で変えられる。既定は 16）ごとに、変化のあった 6 か所のまわりの全部のセルを、Board の計算と 240 世代比べる
   - SAVE 秒ごとに、途中の形を 出力.A.pkl と 出力.B.pkl へ交互に書く。同じ命令でもう 1 度始めると、新しいほうから続ける
 usage: python -X utf8 logic36_events_long.py DIR 置き方 はじめの数,… 記録.json はじめの形.pkl"""
 import json
@@ -23,7 +23,7 @@ from logic36_layout_proof import check, settle
 from logic36_logic import read_layout, reference
 from logic36_u22 import audit
 
-FIRST, AUD, SAVE = 24, 16, 1800
+FIRST, SAVE = 24, 1800; AUD, CMP = (int(os.environ.get(k, v)) for k, v in (("AUD", 16), ("CMP", 0)))
 
 
 def track(prog, n0, steps=10**7):
@@ -60,7 +60,8 @@ if __name__ == "__main__":
     while not S["seen"] or S["f"] < S["stop"]:
         S["f"] += 1; f = S["f"]; N.run((f * F - T0) // E.n); S["cut"] += E.prune(); c = [v for _, v in N.hist]
         assert c == want[:len(c)], f"命令表と違う：コマ {f} {[(a, b) for a, b in zip(c, want) if a != b][:2]}"
-        if f <= FIRST:
+        if f <= FIRST or CMP and f % CMP == 0:
+            S["cf"] = S.get("cf", 0) + 1
             bad, m = compare(E, D, n0, f + 4, T0, G); assert not bad, bad[:5]; S["tot"] += m
         if f % AUD == 0:
             S["au"] = [a + b for a, b in zip(S["au"], audit(E, S["rng"]))]
@@ -69,7 +70,7 @@ if __name__ == "__main__":
             S["seen"] = [E.done * E.n, h]; S["stop"] = f + 4; print("★ 止まった合図", S["seen"], flush=True)
         if f <= 8 or f % 32 == 0 or S["seen"] and f >= S["stop"]:
             s = S["sec"] + time.time() - t; print("コマ", f, "世代", E.done * E.n, "計算", round(s), "秒 変化", E.work, "点", len(E.cur), "組", len(E.out), "増減", len(c) - 1, "/", len(want) - 1, "数", c[-1], "捨てた記録", S["cut"], "Board との比べ", S["au"], "照合", S["tot"], flush=True)
-            json.dump(dict(layout=path, start=n0, T0=T0, start_cells=S["cells"], gens=E.done * E.n, frame=f, counts=N.hist, operations=len(c) - 1, expected_operations=len(want) - 1, expected=want[-1], finished=c == want and bool(S["seen"]), instructions=len(tr), kinds=len(set(tr)), compared=S["tot"], compared_frames=min(f, FIRST), mismatches=0, local_board_checks=S["au"][0], local_board_cells=S["au"][1], halt=S["seen"], halt_at_start=S["h0"], changes=E.work, seconds=round(s, 1), program="logic36_events_long.py + logic36_events.py"), open(out + ".tmp", "w")); os.replace(out + ".tmp", out)
+            json.dump(dict(layout=path, start=n0, T0=T0, start_cells=S["cells"], gens=E.done * E.n, frame=f, counts=N.hist, operations=len(c) - 1, expected_operations=len(want) - 1, expected=want[-1], finished=c == want and bool(S["seen"]), instructions=len(tr), kinds=len(set(tr)), compared=S["tot"], compared_times=S.get("cf", min(f, FIRST)), mismatches=0, local_board_checks=S["au"][0], local_board_cells=S["au"][1], halt=S["seen"], halt_at_start=S["h0"], changes=E.work, seconds=round(s, 1), program="logic36_events_long.py + logic36_events.py"), open(out + ".tmp", "w")); os.replace(out + ".tmp", out)
         if time.time() - last > SAVE:
             q = out + (".A.pkl" if k % 2 else ".B.pkl"); k += 1; S["sec"] += time.time() - t; t = time.time(); pickle.dump(S, open(q + ".tmp", "wb"), 4); os.replace(q + ".tmp", q); last = time.time(); print("保存", q, round(last - t, 1), "秒", os.path.getsize(q) >> 20, "MB", flush=True)
     print("★ 終わり", "数", N.hist[-1], "命令表と同じ" if [v for _, v in N.hist] == want else "途中", "合図", S["seen"], flush=True)
