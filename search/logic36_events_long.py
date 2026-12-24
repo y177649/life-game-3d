@@ -13,6 +13,7 @@ import time
 
 import numpy as np
 
+import fullspeed
 import logic36_r110 as R
 from logic36 import GP
 from logic36_compile import module
@@ -47,7 +48,7 @@ def load(out):
 
 
 if __name__ == "__main__":
-    o, path, n, out, sv = sys.argv[1:6]; n0 = [int(x) for x in n.split(",")]; R.init(o); D = settle(read_layout(path)); G = check(o, D); assert not G[0]; G = G[2]; F = D["N"] * GP; H = halts(D); want, tr = track(D["prog"], n0); t = time.time(); print("命令", len(tr), "種類", len(set(tr)), "増減", len(want) - 1, "終わりの数", want[-1], flush=True); S, p = load(out)
+    fullspeed.on(); o, path, n, out, sv = sys.argv[1:6]; n0 = [int(x) for x in n.split(",")]; R.init(o); D = settle(read_layout(path)); G = check(o, D); assert not G[0]; G = G[2]; F = D["N"] * GP; H = halts(D); want, tr = track(D["prog"], n0); t = time.time(); print("命令", len(tr), "種類", len(set(tr)), "増減", len(want) - 1, "終わりの数", want[-1], flush=True); S, p = load(out)
     if S is None:
         if os.path.exists(sv):
             b, x, T0, cells = pickle.load(open(sv, "rb"))

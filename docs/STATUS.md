@@ -77,8 +77,7 @@
 ## 実行中のもの
 
 - **12月24日 0時37分に始めたもの（ローカルの PC、CPU 1 個ずつ）**：
-  - **U22 に番号 323 のプログラムを動かさせる計算**（約 1,670 億世代。PC が 1時19分〜20時10分に眠っていて、20時15分に 45,261 コマのうち 1,120 コマ。眠らなければ 25 日の朝 9 時ごろに終わる見込み。RESEARCH_LOG 99・101 節）。`search/` で `python -X utf8 -u logic36_events_long.py runs/logic36_parts runs/logic_3-6-5_u22_layout.json.gz 0,323,0,0,0,0,0,0 results/events/u22_323.json results/events/u22_start_323.pkl`。止まっていたら、同じ命令で続きから始まる（30 分ごとに保存）。
-  - U22 の全部の命令を通る入力 [0,3,0,0,0,0,6,6]（98 節。`results/events/u22_all.log`）。はじめの計算は 314 コマまで不一致 0 で進んだが、記録を捨てない作りで照合がどんどん遅くなったので止め、24 日 20時25分に `logic36_events_long.py`（`AUD=2 CMP=8`）で始めからやり直している。止まっていたら、同じ命令で続きから始まる。
+  - **U22 に番号 323 のプログラムを動かさせる計算**（約 1,670 億世代。PC が 1時19分〜20時10分に眠っていて、20時15分に 45,261 コマのうち 1,120 コマ。終わる見込みは 25 日の夕方〜夜で、まにあわないことがある。RESEARCH_LOG 99・101・103 節）。`search/` で `python -X utf8 -u logic36_events_long.py runs/logic36_parts runs/logic_3-6-5_u22_layout.json.gz 0,323,0,0,0,0,0,0 results/events/u22_323.json results/events/u22_start_323.pkl`。止まっていたら、同じ命令で続きから始まる（30 分ごとに保存）。
   - 証明の検査の通し（`results/verify5.log`）。
   - 無作為に作った命令表の機械を、配線からセルの計算まで通す（102 節。確かめるプログラムを直して、24 日 21時04分から 40 分ぶん。`logic36_random_runs.py 1 2400`、`results/events/random_1.log`）。
 

@@ -9,6 +9,7 @@ import time
 
 import numpy as np
 
+import fullspeed
 import logic36_r110 as R
 from logic36 import GP
 from logic36_compile import module
@@ -63,7 +64,7 @@ def run(D, n0, stop, seed, log):
 
 
 if __name__ == "__main__":
-    seed, sec, out = int(sys.argv[1]), float(sys.argv[2]), sys.argv[3]; part = float(sys.argv[4]) if len(sys.argv) > 4 else .25; setup(); R.init(DIR); rng = np.random.default_rng([36, seed]); res = []; t0 = time.time(); i = 0
+    fullspeed.on(); seed, sec, out = int(sys.argv[1]), float(sys.argv[2]), sys.argv[3]; part = float(sys.argv[4]) if len(sys.argv) > 4 else .25; setup(); R.init(DIR); rng = np.random.default_rng([36, seed]); res = []; t0 = time.time(); i = 0
     while time.time() - t0 < sec:
         stop = rng.random() >= part; p, n0 = pick(rng, stop); e = dict(seed=seed, number=i, prog=p, start=n0, halts=bool(stop)); t = time.time(); i += 1
         e["rejected"] = []

@@ -92,7 +92,7 @@ def test_layout_and_check_numbers():
         D = read_layout(os.path.join(RUNS, f"logic_3-6-5_{n}_layout.json.gz")); want.update({str(len(D["L"])): None, str(len(D["kill"])): None}); assert D["N"] == {"u22": 76800, "dechalt": 4800}[n]
         if n == "dechalt":
             assert halt_wait(D) == 211936
-    s = record("u22_run_1_0")["second_run"]; assert s["mismatches"] == 0; want.update({str(s["local_board_checks"]): None, str(s["local_board_cells"]): None, "460819402": None})
+    s = record("u22_run_1_0")["second_run"]; assert s["mismatches"] == 0; want.update({str(s["local_board_checks"]): None, str(s["local_board_cells"]): None, "460819402": None}); s = record("u22_run_all"); assert s["finished"] and s["kinds"] == 22 and s["compared_times"] == 97; want.update({str(s["local_board_checks"]): None, str(s["local_board_cells"]): None})
     want.update({str(record(n)["start_cells"]): None for n in ("copy_run_1", "double_run_1", "mul_run_1_2", "addmachine_run_1_1")})
     for t in T:
         for k in want:
