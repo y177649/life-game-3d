@@ -2,7 +2,8 @@
 命令表は logic36_fuzz.random_machine（命令 2〜6 個、カウンター 1〜3 個）。はじめの数は 0〜3。選び方：
   止まる機械：2 種類以上の命令を通り、±1 が 1 回以上あり、使うコマが 3〜14 のもの。止まらない機械：12 命令のあいだに 2 種類以上を通るもの（最初の 10 コマだけ動かし、止まった合図が出ないことを見る）
 比べるもの：数の移りかわりの順序と値、半コマごとに全部の宇宙船（論理の計算の予想と 1 隻ずつ）、1 コマごとに変化のあった 6 か所のまわりの全部のセル（Board）、止まった合図の列（止まるときだけ、止まる列の 15 枠の全部に宇宙船がいる）
-usage: python -X utf8 logic36_random_runs.py 種 秒 記録.json [止まらない機械の割合]   秒を過ぎたら、新しい機械を始めない。配線できなかったものも記録に残す"""
+usage: python -X utf8 logic36_random_runs.py 種 秒 記録.json [止まらない機械の割合]   秒を過ぎたら、新しい機械を始めない。配線できなかったものも記録に残す
+       python -X utf8 logic36_random_runs.py まとめ 記録.json 出力.json …   いくつかの出力を 1 つの記録にまとめて、合計を出す"""
 import json
 import sys
 import time
@@ -63,7 +64,20 @@ def run(D, n0, stop, seed, log):
     return dict(ok=bool(ok), start_cells=cells, T0=T0, gens=E.done * E.n, counts=N.hist, expected=want[-1] if stop else None, operations=len(c) - 1, instructions=len(tr), kinds=len(set(tr)), halt_wait=int(wait), halt=seen, halt_at_start=h0, compared=tot, local_board_checks=au[0], local_board_cells=au[1])
 
 
+def merge(out, files):
+    """出力を 1 つにまとめる。終わりの数は、保存した数の移りかわりから、命令表をそのまま実行したものともう 1 度比べる"""
+    e = [x for p in files for x in json.load(open(p))]; assert len({(x["seed"], x["number"]) for x in e}) == len(e)
+    for x in e:
+        if x["ok"]:
+            w, tr, _, h = track([tuple(q) for q in x["prog"]], x["start"], 10**4 if x["halts"] else 12); c = [v for _, v in x["counts"]]; assert h == x["halts"] and (c == w and c[-1] == x["expected"] if h else c == w[:len(c)])
+    g = [x for x in e if x["ok"]]; S = lambda k: sum(x[k] for x in g)
+    t = dict(machines=len(e), passed=len(g), failed=sum(x["ok"] is False for x in e), not_wired=sum(x["ok"] is None for x in e), halting=sum(x["halts"] for x in g), operations=S("operations"), compared=S("compared"), local_board_checks=S("local_board_checks"), local_board_cells=S("local_board_cells"), start_cells=[min(x["start_cells"] for x in g), max(x["start_cells"] for x in g)], gens=max(x["gens"] for x in g), instructions=sorted({len(x["prog"]) for x in g}), rewired=sum(bool(x["rejected"]) for x in g))
+    json.dump(dict(total=t, program="logic36_random_runs.py", machines=e), open(out, "w")); return t
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "まとめ":
+        print(merge(sys.argv[2], sys.argv[3:])); sys.exit()
     fullspeed.on(); seed, sec, out = int(sys.argv[1]), float(sys.argv[2]), sys.argv[3]; part = float(sys.argv[4]) if len(sys.argv) > 4 else .25; setup(); R.init(DIR); rng = np.random.default_rng([36, seed]); res = []; t0 = time.time(); i = 0
     while time.time() - t0 < sec:
         stop = rng.random() >= part; p, n0 = pick(rng, stop); e = dict(seed=seed, number=i, prog=p, start=n0, halts=bool(stop)); t = time.time(); i += 1
