@@ -97,4 +97,5 @@ def test_layout_and_check_numbers():
     for t in T:
         for k in want:
             assert re.search(rf"(?<!\d){k}(?!\d)", t), k
+    q = record("random_runs")["total"]; assert (q["machines"], q["passed"], q["failed"], q["not_wired"], q["halting"]) == (31, 30, 0, 1, 24) and q["instructions"] == [2, 3, 4, 5, 6] and all(re.search(rf"(?<!\d){q['compared']}(?!\d)", t) for t in T)
     log = open(os.path.join(RUNS, "logic_3-6-5_u22_board_compare.txt"), encoding="utf8").read().strip().split("\n")[1:]; assert log[-1].startswith("世代 1200 ") and all("★ 全部のセルが同じ" in l for l in log)

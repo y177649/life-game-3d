@@ -3,6 +3,7 @@
   止まる機械：2 種類以上の命令を通り、±1 が 1 回以上あり、使うコマが 3〜14 のもの。止まらない機械：12 命令のあいだに 2 種類以上を通るもの（最初の 10 コマだけ動かし、止まった合図が出ないことを見る）
 比べるもの：数の移りかわりの順序と値、半コマごとに全部の宇宙船（論理の計算の予想と 1 隻ずつ）、1 コマごとに変化のあった 6 か所のまわりの全部のセル（Board）、止まった合図の列（止まるときだけ、止まる列の 15 枠の全部に宇宙船がいる）
 usage: python -X utf8 logic36_random_runs.py 種 秒 記録.json [止まらない機械の割合]   秒を過ぎたら、新しい機械を始めない。配線できなかったものも記録に残す
+       python -X utf8 logic36_random_runs.py もう一度 前の出力.json 新しい出力.json   不合格だけをやり直す
        python -X utf8 logic36_random_runs.py まとめ 記録.json 出力.json …   いくつかの出力を 1 つの記録にまとめて、合計を出す"""
 import json
 import sys
@@ -75,26 +76,40 @@ def merge(out, files):
     json.dump(dict(total=t, program="logic36_random_runs.py", machines=e), open(out, "w")); return t
 
 
+def one(seed, i, p, n0, stop):
+    """1 台を配線して動かす。i は 1 からの番号"""
+    e = dict(seed=seed, number=i - 1, prog=p, start=n0, halts=bool(stop), rejected=[]); t = time.time()
+    for N_, z in ((4800, 0), (4800, 1), (9600, 0), (9600, 1)):                # 配線できないか、間隔の検査に落ちたら、種とコマの長さを変える。落ちた理由は残す
+        D, bad, _, _ = wire([tuple(q) for q in p], N_, 1000 * seed + i + 500 * z, 60 + 10 * len(p)); why = check(DIR, D)[0] if D is not None else []
+        if D is not None and not why:
+            break
+        e["rejected"].append([N_, "配線" if D is None else "間隔", str((bad or why)[:3])[:400]]); D = None
+    if D is None:
+        e.update(ok=None, wired=False, reason=str(bad[:1]))
+    else:
+        e.update(wired=True, N=N_, lines=len(D["L"]), collisions=len(D["kill"]), spacing=not check(DIR, D)[0], formulas=not netlist(D))
+        try:
+            e.update(run(D, n0, stop, seed, print))
+        except (AssertionError, NotImplementedError, LookupError, RuntimeError) as x:
+            e.update(ok=False, error=f"{type(x).__name__}: {str(x)[:300]}")
+        e["ok"] = bool(e["ok"] and e["spacing"] and e["formulas"])
+    e["seconds"] = round(time.time() - t, 1); print(i, "★ 合格" if e["ok"] else "配線できず" if e["ok"] is None else "不合格 " + e.get("error", ""), "止まる" if stop else "止まらない", p, n0, "→", e.get("expected"), "増減", e.get("operations"), "セル", e.get("start_cells"), "照合", e.get("compared"), e["seconds"], "秒", "やり直し", e["rejected"], flush=True); return e
+
+
+def dump(res, out):
+    json.dump(res, open(out, "w"), default=lambda v: v.item() if hasattr(v, "item") else str(v))
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "まとめ":
         print(merge(sys.argv[2], sys.argv[3:])); sys.exit()
-    fullspeed.on(); seed, sec, out = int(sys.argv[1]), float(sys.argv[2]), sys.argv[3]; part = float(sys.argv[4]) if len(sys.argv) > 4 else .25; setup(); R.init(DIR); rng = np.random.default_rng([36, seed]); res = []; t0 = time.time(); i = 0
+    fullspeed.on(); setup(); R.init(DIR)
+    if sys.argv[1] == "もう一度":                                             # 出力の中の不合格だけを、同じ命令表・はじめの数・種でやり直す。前の不合格の理由は残す
+        res = json.load(open(sys.argv[2])); again = [k for k, e in enumerate(res) if e["ok"] is False]
+        for k in again:
+            e = res[k]; res[k] = one(e["seed"], e["number"] + 1, e["prog"], e["start"], e["halts"]); res[k]["first_error"] = e.get("error"); dump(res, sys.argv[3])
+        print("やり直し", len(again), "不合格", sum(e["ok"] is False for e in res)); sys.exit()
+    seed, sec, out = int(sys.argv[1]), float(sys.argv[2]), sys.argv[3]; part = float(sys.argv[4]) if len(sys.argv) > 4 else .25; rng = np.random.default_rng([36, seed]); res = []; t0 = time.time(); i = 0
     while time.time() - t0 < sec:
-        stop = rng.random() >= part; p, n0 = pick(rng, stop); e = dict(seed=seed, number=i, prog=p, start=n0, halts=bool(stop)); t = time.time(); i += 1
-        e["rejected"] = []
-        for N_, z in ((4800, 0), (4800, 1), (9600, 0), (9600, 1)):            # 配線できないか、間隔の検査に落ちたら、種とコマの長さを変える。落ちた理由は残す
-            D, bad, _, _ = wire([tuple(q) for q in p], N_, 1000 * seed + i + 500 * z, 60 + 10 * len(p)); why = check(DIR, D)[0] if D is not None else []
-            if D is not None and not why:
-                break
-            e["rejected"].append([N_, "配線" if D is None else "間隔", str((bad or why)[:3])[:400]]); D = None
-        if D is None:
-            e.update(ok=None, wired=False, reason=str(bad[:1]))
-        else:
-            e.update(wired=True, N=N_, lines=len(D["L"]), collisions=len(D["kill"]), spacing=not check(DIR, D)[0], formulas=not netlist(D))
-            try:
-                e.update(run(D, n0, stop, seed, print))
-            except (AssertionError, NotImplementedError, LookupError, RuntimeError) as x:
-                e.update(ok=False, error=f"{type(x).__name__}: {str(x)[:300]}")
-            e["ok"] = bool(e["ok"] and e["spacing"] and e["formulas"])
-        e["seconds"] = round(time.time() - t, 1); res.append(e); print(i, "★ 合格" if e["ok"] else "配線できず" if e["ok"] is None else "不合格 " + e.get("error", ""), "止まる" if stop else "止まらない", p, n0, "→", e.get("expected"), "増減", e.get("operations"), "セル", e.get("start_cells"), "照合", e.get("compared"), e["seconds"], "秒", "やり直し", e["rejected"], flush=True); json.dump(res, open(out, "w"), default=lambda v: v.item() if hasattr(v, "item") else str(v))
+        stop = rng.random() >= part; p, n0 = pick(rng, stop); i += 1; res.append(one(seed, i, p, n0, stop)); dump(res, out)
     print("終わり", len(res), "合格", sum(e["ok"] is True for e in res), "不合格", sum(e["ok"] is False for e in res), "配線できず", sum(e["ok"] is None for e in res))

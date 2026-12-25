@@ -22,7 +22,7 @@ from logic36_compile import module
 from logic36_layout_proof import check, settle
 from logic36_compare import HIT
 from logic36_logic import read_layout, simulate
-from logic36_whole import Quiet, at, counter_state, start
+from logic36_whole import Quiet, at, counter_state, fresh, start
 
 
 def start_rows(o, D, n0, log=print, lead=800):
@@ -56,7 +56,7 @@ def start_rows(o, D, n0, log=print, lead=800):
             continue
         done = next((x[1] for x in mid[n] if isinstance(x, tuple)), None); s1 = N - 1; end = max(ev[n]) + 5 if done is None else 0
         if n != "START":
-            d, t, q = l; c, s0 = R.place((d, int(t + P * G[n] - T0 + GP), np.asarray(q) + 15 * G[n] * V(*d)), 0); C.append(M2.run(c, GP, 10**6)); assert len(C[-1]), n; s1 = s0 - 1
+            d, t, q = l; c, s0 = R.place((d, int(t + P * G[n] - T0 + GP), np.asarray(q) + 15 * G[n] * V(*d)), 0); C.append(fresh(M2.run(c, GP, 10**6), l, s0, T0, s0 in mid[n])); assert len(C[-1]), n; s1 = s0 - 1
         s = np.arange(0 if n == "START" else int((T0 - l[1] - P * end) // GP), s1 + 1); k = pre(n, s); ok = (k < end) & ~np.isin(s, [x for x in mid[n] if not isinstance(x, tuple)])
         if done is not None:
             ok &= s > done

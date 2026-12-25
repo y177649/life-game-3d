@@ -109,3 +109,20 @@ def test_u22_program_code():
             n, c, _ = code(x, y, 100); a, b = table(T, np.array([0, x, y, 0, 0, 0, 0, 0]), n if n > 0 else 20000); assert (a == n and (b == c).all()) if n > 0 else a < 0; halted += n > 0
     assert halted > 200 and [v[0] for v in show(323, 8)] == [5, 7]
     c, tr, j = reference(MACHINES["u22"], [0, 323, 0, 0, 0, 0, 0, 0], 10 ** 5); assert j == "H" and len(tr) == 31023 and c == [1, 323, 1, 1, 0, 0, 5, 0] == code(323, 0, 100)[1].tolist()
+
+
+def test_start_when_gun_is_close_to_collision(monkeypatch):
+    """銃が最初の衝突のすぐ手前にある配置（無作為に作った機械で見つかった）でも、撃ったばかりの宇宙船を二重に数えずに、はじめの形を作れる。
+    直す前は「重なり」で止まった。logic36_whole.start の形とも全セルで一致する（2 分半かかるので、ここではしない。RESEARCH_LOG 105 節）"""
+    import functools
+    import logic36_events_run as ER
+    import logic36_layout_proof as LP
+    import logic36_r110 as R
+    from logic36_logic import read_layout
+    [monkeypatch.setattr(LP, f, functools.lru_cache(None)(getattr(LP, f))) for f in ("module", "splash")]
+    R.init("runs/logic36_parts"); old, hit = ER.fresh, []
+    def spy(c, l, s0, T0, taken):
+        y = old(c, l, s0, T0, taken); hit.append((taken, len(c) - len(y))); return y
+    monkeypatch.setattr(ER, "fresh", spy); b, rows, T0, cells = ER.start_rows("runs/logic36_parts", read_layout("runs/logic_3-6-5_near_gun_layout.json.gz"), [3, 2], log=lambda *a, **k: None)
+    x = np.concatenate([b.shape[i] + np.array(p) for i, *p in rows.tolist()]); assert len(np.unique(x, axis=0)) == len(x) == cells
+    assert sum(t for t, _ in hit) == 1 and all((k > 0) == t for t, k in hit)

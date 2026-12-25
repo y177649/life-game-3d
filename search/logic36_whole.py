@@ -90,6 +90,13 @@ class Quiet:
                 assert np.array_equal(v, self.alive(n, 1e9)), n
 
 
+def fresh(c, l, s0, T0, taken):
+    """銃のセル c（撃ったばかりの枠 s0 の宇宙船を含む）。その宇宙船がもう「衝突の途中」に入っているとき（taken。銃が最初の衝突のすぐ手前にある配置）は、二重にならないように銃のほうから除く"""
+    if not taken:
+        return c
+    y = at(l, s0, T0); w = (c[:, None] == y[None]).all(2); assert (w.sum(0) == 1).all(), "銃から出た宇宙船が、銃の計算の中で無傷でない"; return c[~w.any(1)]
+
+
 def start(o, D, n0, log=print, lead=800, ships=None):
     """(盤面, 始まりの時刻, 銃の場所)。始まりの時刻は、START が最初の衝突の場所を通る lead 世代前。
     ships にリストを渡すと、列を飛んでいる途中の宇宙船 (列, 枠) は、盤面に入れずにそこへ足す（大きい機械で、全部のセルの一覧を作らないため。logic36_u22.py）"""
@@ -123,7 +130,7 @@ def start(o, D, n0, log=print, lead=800, ships=None):
             continue
         done = next((x[1] for x in mid[n] if isinstance(x, tuple)), None); s1 = N - 1; end = max(ev[n]) + 5 if done is None else 0       # 入り口の列は、部品に入る手前まで（入ったものは部品の計算にいる）
         if n != "START":
-            d, t, q = l; c, s0 = R.place((d, int(t + P * G[n] - T0 + GP), np.asarray(q) + 15 * G[n] * V(*d)), 0); C.append(M2.run(c, GP, 10**6)); NM.append(f"銃 {n} 枠 {s0} 場所 {G[n]}"); s1 = s0 - 1       # 48 世代前に置いて動かす（撃ったばかりの宇宙船と芯が接している瞬間があるため）
+            d, t, q = l; c, s0 = R.place((d, int(t + P * G[n] - T0 + GP), np.asarray(q) + 15 * G[n] * V(*d)), 0); C.append(fresh(M2.run(c, GP, 10**6), l, s0, T0, s0 in mid[n])); NM.append(f"銃 {n} 枠 {s0} 場所 {G[n]}"); s1 = s0 - 1       # 48 世代前に置いて動かす（撃ったばかりの宇宙船と芯が接している瞬間があるため）
         for s in range(0 if n == "START" else int((T0 - l[1] - P * end) // GP), s1 + 1):
             if s not in mid[n] and (done is None or s > done) and pre(n, s) < end and has(n, s, pre(n, s)):
                 if ships is not None:
