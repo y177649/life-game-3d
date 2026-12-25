@@ -126,3 +126,33 @@ def test_start_when_gun_is_close_to_collision(monkeypatch):
     monkeypatch.setattr(ER, "fresh", spy); b, rows, T0, cells = ER.start_rows("runs/logic36_parts", read_layout("runs/logic_3-6-5_near_gun_layout.json.gz"), [3, 2], log=lambda *a, **k: None)
     x = np.concatenate([b.shape[i] + np.array(p) for i, *p in rows.tolist()]); assert len(np.unique(x, axis=0)) == len(x) == cells
     assert sum(t for t, _ in hit) == 1 and all((k > 0) == t for t, k in hit)
+
+
+def test_naive_blocks_equal_array_sum():
+    """途中の盤面の全体の比較に使う素朴な計算（区画に分け、表を使い回す）が、配列をずらして足すだけの計算で 48 世代進めた結果と同じか。区画の境（座標 0）をまたぐ無作為な盤面で比べる"""
+    import logic36_events_cells as C
+    import logic36_u22_cells as U
+    for seed in range(3):
+        rng = np.random.default_rng(seed)
+        parts = [np.argwhere(rng.random((12, 12, 12)) < 0.2) for _ in range(5)]
+        rows = np.array([[i, *rng.integers(-20, 9, 3)] for i in range(5)])
+        P = np.unique(np.concatenate([p + r[1:] for p, r in zip(parts, rows)]), axis=0)
+        rows, cells = np.c_[np.arange(len(P)), P], np.zeros((len(P), 3), np.int64)
+        st, cnt = np.arange(len(P)), np.ones(len(P), np.int64)
+        g = np.zeros((144,) * 3, np.int8)
+        g[tuple((P + 72).T)] = 1
+        for _ in range(48):
+            n = g
+            for a in range(3):
+                n = n + np.roll(n, 1, a) + np.roll(n, -1, a)
+            g = (((g == 1) & ((n == 4) | (n == 7))) | ((g == 0) & (n == 5))).astype(np.int8)
+        Q = np.argwhere(g) - 72
+        assert abs(Q).max() < 71
+        assert len(Q)
+        bx, bs, be, br = U.split(rows, np.ones((len(P), 3), np.int64))
+        assert len(bx) == 8
+        got = C.blocks(rows, st, cnt, cells, bs, be, br, bx, 0, len(bx))
+        want = U.total(np.c_[np.arange(len(Q)), Q], np.arange(len(Q)), np.ones(len(Q), np.int64), np.zeros((len(Q), 3), np.int64))
+        assert got[:3] == want
+        rows[0, 1] += 1                                                     # 1 マスだけずらすと、違いがわかるか
+        assert C.blocks(rows, st, cnt, cells, bs, be, br, bx, 0, len(bx))[:3] != want
