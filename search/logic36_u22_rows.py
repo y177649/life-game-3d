@@ -18,5 +18,5 @@ for p in glob.glob("runs/logic_3-6-5_u22_run_*.json*") + ["runs/logic_3-6-5_u22_
             c = a[3]; h.append(c)
     assert H and all(a == b for a, b in H[1].values() if b) and [v for _, v in x["counts"]] == T and T[1:] == h and h[-1] == w == end and j == "H" and x["mismatches"] == 0
     assert x["start_cells"] == 460819402                                    # 論文の表の説明に 1 度だけ書いた数
-    V = lambda v: f"$({','.join(map(str, v))})$"; out.append((len(steps), n0, f"{V(n0)} & {V(w)} & {len(set(steps))} & {len(h)} & {F(H[0])} & {F(x['compared'])}")); print(p, "★ 増減の順序・値・答えが、" + ("論理の計算と" if f <= 5000 else "") + "命令表の実行に一致", len(steps), "命令", len(set(steps)), "種類", len(h), "回")
+    V = lambda v: f"$({','.join(map(str, v))})$"; out.append((len(steps), n0, f"{V(n0)} & {V(w)} & {len(set(steps))} & {F(len(h))} & {F(H[0])} & {F(x['compared'])}")); print(p, "★ 増減の順序・値・答えが、" + ("論理の計算と" if f <= 5000 else "") + "命令表の実行に一致", len(steps), "命令", len(set(steps)), "種類", len(h), "回")
 open("../docs/paper/rows_u22.tex", "w", newline="\n").write("\\\\\n".join(a[2] for a in sorted(out)) + "\\\\\\bottomrule\n")
