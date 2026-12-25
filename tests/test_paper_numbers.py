@@ -52,7 +52,8 @@ def test_runs_table(row):
 def test_u22_tables():
     from logic36_logic import read_layout, reference
     import glob
-    prog = read_layout(os.path.join(RUNS, "logic_3-6-5_u22_layout.json.gz"))["prog"]; by = {tuple(x["start"]): x for x in [json.load(open(p, encoding="utf8")) for p in glob.glob(os.path.join(RUNS, "logic_3-6-5_u22_run_*.json"))] + [record("u22_cloud_1_2")]}
+    import gzip
+    prog = read_layout(os.path.join(RUNS, "logic_3-6-5_u22_layout.json.gz"))["prog"]; by = {tuple(x["start"]): x for x in [json.load((gzip.open if p.endswith(".gz") else open)(p, "rt", encoding="utf8")) for p in glob.glob(os.path.join(RUNS, "logic_3-6-5_u22_run_*.json*"))] + [record("u22_cloud_1_2")]}
     r = rows(paper("rows_u22.tex")); assert len(r) == len(by)
     for start, end, kinds, ops, seen, ships in r:
         x = by[tuple(vec(start))]; c, tr, j = reference(prog, vec(start), 10 ** 6); assert j == "H" and c == vec(end) == x["counts"][-1][1] and len(set(tr)) == int(kinds) and len(x["counts"]) - 1 == int(ops)
