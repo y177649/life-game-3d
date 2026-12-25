@@ -8,7 +8,7 @@
 
 Hi everyone,
 
-I have been working on the 3D rule **B5/S36** (Bays notation 3,6/5, 26 neighbours). I believe any counter machine can be built in it from a **finite** pattern, which would make the rule Turing complete. The argument is partly computer-checked. So far it has only been reviewed with the help of AI (ten rounds; the fixes after the tenth round have not been re-reviewed), not by a human expert, so please treat it as a **claim that needs checking**, not as an established result. I would be very grateful if someone could try to break it.
+I have been working on the 3D rule **B5/S36** (Bays notation 3,6/5, 26 neighbours). I believe any counter machine can be built in it from a **finite** pattern, which would make the rule Turing complete. The argument is partly computer-checked. So far it has only been reviewed with the help of AI (eleven rounds; the fixes after the last round were checked by another AI), not by a human expert, so please treat it as a **claim that needs checking**, not as an established result. I would be very grateful if someone could try to break it.
 
 **What it is built from**
 
@@ -25,6 +25,7 @@ The sliding-block idea is not new; it goes back to Conway and was used by Hicker
 - Counter: after +1, −1 and the zero test, the module returns to exactly the same state apart from the position of the block.
 - Wiring: a lemma shows that any two signal lines can be connected with the required timing. Its finite part (135,000 residue classes for each of 72 cases) was checked exhaustively.
 - Layouts: a small compiler turns a program into a layout. For the 22-instruction universal machine U22 (derived from Korec 1996) the layout has 1620 lines and 1660 collisions. Its logic and spacing pass the checks. It has also been run cell by cell from 460,819,402 live cells until it halted, on four inputs (R1, R2) = (1,0), (1,2), (5,2) and (7,3), and on a fifth starting state, found by a computer search, that uses all 22 instructions, for up to 2.3×10^9 generations; all 41, 41, 182, 185 and 379 counter operations and the final values agree with the instruction table. The first four inputs are tiny and their outputs are 0, and the fifth does not encode a program, so this tests the wiring rather than computing anything of interest.
+- Random machines: 31 random instruction tables were compiled and run from their starting cells. The compiler found a valid layout for 30 of them. All 30 behaved as their tables say (24 halted, 6 do not halt and were followed for ten frames, the basic time slots of the machine). Two of these passed only after I fixed an error in the program that writes the starting pattern; it had stopped with an error message, and none of the other layouts was affected.
 
 **A machine that has been run**
 
