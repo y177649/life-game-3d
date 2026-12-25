@@ -47,6 +47,6 @@ An AI agent that was given only a data file describing the parts (`search/runs/l
 2. Is the period-48 gun, or any other gun in B5/S36, already known?
 3. Can you find a gap in the wiring lemma or in the control circuit?
 
-Code, layouts and the proof (in Japanese) are here: https://github.com/y177649/life-game-3d (branch `counter-machine`). The main checks can be rerun in about four minutes with `python -X utf8 logic36_verify.py short` in the `search` folder.
+Code, layouts and the proof (in Japanese) are here: https://github.com/y177649/life-game-3d (branch `main`). The main checks can be rerun in about four minutes with `python -X utf8 logic36_verify.py short` in the `search` folder.
 
 AI disclosure: the search programs, the checks and the text were written with the help of Claude (Anthropic).
