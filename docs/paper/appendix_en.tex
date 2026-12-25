@@ -1,0 +1,178 @@
+% Appendix: proofs of the lemmas (English). Input by paper_en.tex. Source: docs/PROOF_TURING.md. Keep in step with appendix_ja.tex
+\section{Proofs of the lemmas}\label{app:proofs}
+
+We prove the lemmas for which the main text gives only an outline. Wherever an argument relies on a computer check, we state what was checked.
+
+\subsection{Conventions and gluing}\label{app:conv}
+
+Two sets of sites are \emph{at least $d$ apart} if every site of one and every site of the other differ by at least $d$ in some coordinate. Fifteen sites along a line, the distance a ship covers in 20 generations, are called one \emph{unit}. Each line has a base point, and the time of slot $s$ is the time at which the ship of that slot passes the base point. The \emph{track} of a line extends from $-2$ to $+7$ sites from its axis in each perpendicular direction. Intact ships stay inside the track.
+
+Components are joined by lines, so Lemma~\ref{lem:indep} cannot always be applied directly. We use the following form.
+
+\begin{lemma}[Gluing]\label{lem:glue}
+Let $G(t)$ be a configuration for each time $t$. Suppose that for every $t$ and every site $p$ there is an evolution $\Phi$ obeying the rule such that $G(t)=\Phi(t)$ on the $3\times3\times3$ block centred at $p$, and $G(t+1)=\Phi(t+1)$ at $p$. Here $\Phi$ may depend on $t$ and $p$. Then $G$ obeys the rule.
+\end{lemma}
+\begin{proof}
+The next state of $p$ is determined by the $3\times3\times3$ block centred at $p$.
+\end{proof}
+
+Below we find, for each component, a box (an infinite prism in the case of a line) containing every site it uses while it operates, and we check that these regions are at least 3 apart.
+
+\subsection{Guns and collisions (Lemmas~\ref{lem:gun} and~\ref{lem:coll})}
+
+\textbf{Guns.} For each of the 48 phases, after 48 generations the gun is again the same core together with one new ship on its line. In between, every cell belongs either to the core box, which extends from $-51$ to $22$ along the line and from $-2$ to $7$ across it, or to an intact ship in the track. The gun also emits one ship backwards every 48 generations, which moves in the same track in the opposite direction. The motion is periodic and can therefore be extended to the infinite past. We call the ships moving backwards \emph{backward ships}.
+
+\textbf{Collisions.} For each collision type we ran a de Bruijn sequence containing all $4^4=256$ occupancy patterns of four consecutive slots of the two lines, and checked the following.
+\begin{enumerate}
+\item Every killer survives intact, and a victim survives iff its killer is absent.
+\item Every 48 generations there is a moment, called \emph{quiet}, at which there is nothing but intact ships.
+\item There is a finite box, the \emph{disturbance box}, containing every site that differs from the configuration in which only the scheduled intact ships are present. The slots that come within 3 sites of this box between one quiet moment and the next lie in a window of three consecutive slots.
+\item The last generation in which a victim is intact, measured from its passage through the crossing, does not depend on the occupancy of the neighbouring slots.
+\end{enumerate}
+At a quiet moment there are only intact ships, and by~4 the occupancy of a slot alone decides whether its ship is still there. The configuration at a quiet moment is thus determined by the occupancy of the slots, and by~3 the evolution up to the next quiet moment is determined by the occupancy of three consecutive slots. Since the sequence contains every pattern of four consecutive slots, it covers patterns of any length, including those extending to the infinite past. If several lines act on one victim line, the victim line merely sees one more pattern of occupied and empty slots. \qed
+
+\subsection{Counters (Lemma~\ref{lem:counter})}\label{app:counter}
+
+Choose the origin of the module so that the corner of the box of the still life at value~0 is $(2,3,1)$. At value $h$ the still life is $15h$ sites higher. Two lines, denoted $L$, climb along the axis to the still life. Nine lines, denoted $K$, hit the ships of $L$ from the side and shift them in space and time. The 11 guns of the module are the guns of these lines. The lines $A_0$ and $A_1$ delete ships of $L$, so that a ship of $L$ climbs only through an empty slot. The lines $W_0$, $W_1$ and $W_2$ delete ships of $K$, so that a ship of $K$ reaches $L$ only through an empty slot. The empty slots of both patterns lie between slots 27 and 209, counted from the start of the frame.
+
+\textbf{The quiet state.} Place the 11 guns and the still life, fill all slots of the lines $A$ and $W$ from the outset, leave $T$ empty, and evolve until the configuration repeats every 48 generations. The result is the quiet state. Period 48 alone does not determine it: if the ships of $A$ are switched on late, the module can end in another periodic state with an extra still life.
+
+\textbf{A single operation.} From the quiet state we ran $+1$ (from value~0), $-1$ (from value~1) and tests (at values 0, 1 and 2, with 12 consecutive ships each), and checked the following.
+\begin{itemize}
+\item After the operation every cell is as before, except for the position of the still life.
+\item No test ship passes at value~0, and all 12 pass at values 1 and~2. During the test no ship of $W$ is lost, and the surroundings of the still life return to the same configuration every 48 generations. The result therefore holds for any number of consecutive test ships.
+\item In between, every cell lies in the track of a line or in a recorded disturbance box.
+\item Beyond fixed cuts on the outgoing and incoming sides of the module there are only intact ships. The cuts are at least 25 sites away from the other lines and boxes of the module.
+\end{itemize}
+As the quiet state has period 48, it does not matter in which slot an operation starts.
+
+\textbf{Arbitrary values.} Above the last line of $K$, the salvo coincides with the one computed from the slot pattern. This was checked for $+1$ and for $-1$. The salvo moves 15 sites in 20 generations without changing shape. If the value is larger by $n$, the salvo reaches the still life $20n$ generations later in the same shape, and the reaction is the checked one translated by $15n$ sites and $20n$ generations. Relative to the origin raised by $15h$ sites, the reaction at value $h$ takes place in the box $[-3,8]\times[-2,17]\times[-31,33]$, and it ends at most $20h+18$ generations after the last ship of the operation has passed height~0. Even if this box is extended upwards without limit, it is 87, 54 and 111 sites away from the tracks of $W_0$, $W_1$ and $W_2$, at least 2\,000 sites from $A_0$ and $A_1$, and at least 460 sites from~$K$. By Lemma~\ref{lem:indep}, the reaction does not depend on the occupancy or timing of these lines.
+
+\textbf{Tests during unfinished operations.} The ships of $\pm1$ pass height~0 only between slots 140 and 209.5 of the frame of their operation. A test lies in a different frame from any operation. While test ships are near the axis, an operation $k\ge1$ frames earlier therefore passed height~0 at least $48(N-209.5)+48N(k-1)$ generations ago.
+
+Call an operation \emph{pending} if it has passed height~0 but its reaction is not over. Let $15h$ be the height of the still life when the oldest pending operation starts to act, or its present height if no operation is pending. Let the \emph{ledger value} be the value after all operations of the frames before the test.
+\begin{enumerate}
+\item Suppose that $k\ge1$ operations are pending. For the oldest one,
+\begin{equation}\label{eq:pending}
+20h+18\;\ge\;48(N-209.5)+48N(k-1)\;\ge\;9\,144+19\,200(k-1).
+\end{equation}
+Hence $h\ge457$ and $k\le h$.
+\item If the ledger value is 0, then $h=0$ and nothing is pending. Indeed, if $h\ge1$, at least $h$ decrements are pending, so $k\ge h\ge1$, and \eqref{eq:pending} gives $20h+18\ge9\,144+19\,200(h-1)$, which is false for every $h\ge1$. If $h=0$, nothing is pending by~1.
+\item If the ledger value is at least 1, then $h\ge1$, because for $h=0$ nothing is pending and the ledger value would be~0. If $h\le2$, nothing is pending by~1, and the still life rests at value 1 or~2, a case that was checked. If $h\ge3$, the still life and the reaction box are at height at least $45-31=14$, at least 3 apart from the track of $T$, which occupies heights $-4$ to~$5$. The ships of pending operations passed height~0 at least 9\,144 generations earlier and are far above it as well. All test ships then pass. The same argument applies at every moment, even while $h$ changes as pending operations are completed.
+\end{enumerate}
+
+\textbf{Separation of consecutive operations.} For two consecutive operations on the same counter, the last ship of the first and the first ship of the second are at least $N-69.5$ slots apart. This is far longer than the 18 generations of a reaction plus the 20 generations by which a change of one unit shifts the arrival. Reactions near the still life therefore do not overlap, and the operations act one at a time in the order of arrival. The value an operation finds on arrival is the value after all earlier operations, so by condition (e) a $-1$ always meets a still life of value at least~1. Elsewhere in the module, with time measured from the start of the frame, the checks give the generation at which slots differing from the quiet state begin to enter, and the generation at which the quiet state is restored, for $+1$ and tests started at value 0 and $-1$ started at value~1 (at larger values only the surroundings of the still life, treated above, are delayed):
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}\toprule
+ & first difference enters & quiet state restored\\\midrule
+$+1$ & 1\,117 & 11\,052\\
+$-1$ & 1\,261 & 9\,104\\
+test & $-213$ & 1\,452 of the next frame\\\bottomrule
+\end{tabular}
+\end{center}
+Whatever follows an operation starts at generation $48N-213\ge18\,987$ at the earliest, when no trace of the operation is left except the salvo climbing to a high still life and its reaction. A test followed by a test only prolongs the stream of ships. If a test is followed by an operation, the two overlap from generation 1\,117 to 1\,452. During this time the operation has affected only the empty slots of $A$ and $W$ and the surroundings of the places where $A$ deletes $L$, and its climbing ships are still below height $-3\,900$. The test affects only the track of $T$ and the box near the still life. These regions are at least 3 apart, so by Lemma~\ref{lem:indep} the two do not influence each other. \qed
+
+\subsection{Routing (Lemma~\ref{lem:route})}\label{app:route}
+
+The logic lines of the circuit are called \emph{primary}. Primary lines never collide directly, and are always connected through at least 8 relays. If two lines differ by at least 12 sites in a coordinate perpendicular to both, they do not collide and their tracks are at least 3 apart.
+
+There are two kinds of levels. The levels of primary lines and the variable levels of relays are chosen at least 60 sites away from the levels, on the same axis, of all lines other than those they collide with. We call them \emph{chosen}. The input lines of counters are an exception, treated in~(7). A relay adjacent to a primary line inherits one of its levels from that line, up to a difference of at most 10 sites according to the list of collision types. We call this level \emph{inherited}. A chosen level is thus at least 50 sites from every inherited level of another line that it does not collide with.
+
+Consider the lines $a,r_1,\dots,r_n,b$ in this order, with axes $c_0,\dots,c_{n+1}$ and directions $d_0,\dots,d_{n+1}$. Let $n\ge8$ be even, let the axes run cyclically through $x,y,z$ or through the reverse order, and let all six directions occur among $r_2,\dots,r_{n-1}$. Let $L_0,\dots,L_{n+1}$ be the lengths travelled on the lines, in units.
+
+\textbf{(1) Residues.} Shifting a line by 15 sites and 20 generations gives the same line, so the relative position of $a$ and $b$ in space and time matters only through $2\cdot15^3\cdot20=135\,000$ residue classes. For all 36 pairs of directions of $a$ and $b$ and both cyclic orders of the axes, we checked that every class is realised by some choice of collision types. Time is not reduced modulo 48, so the slot offset $m$ is matched as well.
+
+\textbf{(2) Lengths.} Once the residues agree, the only remaining conditions are
+\begin{equation}\label{eq:lengths}
+\sum_i L_i\,d_i=\Delta,\qquad \sum_i L_i=T.
+\end{equation}
+Both directions occur on every axis, and lengthening both by the same amount increases the time without changing the position. For large $T$ there is therefore a solution in which every $L_i$ is proportional to $T$, and the number of integer solutions grows like $T^{n-2}$.
+
+\textbf{(3) Variable levels.} The coordinate of $r_i$ on axis $c$ is the sum of the segments on axis $c$ before $r_i$. Under \eqref{eq:lengths} it is constant only if there is no such segment before $r_i$, or none after it. For $2\le i\le n-1$ there is one before, at $i-1$ or $i-2$, and one after, at $i+1$ or $i+2$, so the coordinate varies. The only levels that do not vary are the one $r_1$ inherits from $a$ and the one $r_n$ inherits from~$b$.
+
+\textbf{(4) Differences between relays.} The difference of the levels of $r_i$ and $r_j$ with $j\ge i+2$ is the sum of the segments on axis $c$ between them. Since $c$ is neither the axis of $r_i$ nor that of $r_j$, there is at least one such segment. The sum is constant only if all segments on axis $c$ lie between $r_i$ and $r_j$, which happens only for $i=1$, $j=n$ and $n$ divisible by~3. In that case the two levels are inherited from $a$ and $b$, whose levels are at least 60 sites apart, so they differ by at least 40 sites.
+
+\textbf{(5) Avoidance.} There are finitely many forbidden levels, and each removes a number of solutions of order at most $T^{n-3}$. For large $T$ there remain solutions in which all variable levels are at least 60 sites away from the others. Finitely many boxes are avoided in the same way.
+
+\textbf{(6) Inherited levels.} Suppose that the level $r_1$ inherits from $a$ differs by less than 12 sites from the level of some line $m$ on the same axis. Then $m$ differs from $a$ by less than 22 sites. Chosen levels and levels inherited from another primary line are at least 50 sites from $a$, so the level of $m$ is inherited from~$a$. Hence $m$ is a relay parallel to $r_1$ and adjacent to the same line $a$. Its other level can be varied through $L_0$ and is at least 50 sites away. The same holds for $r_n$ and~$b$. The conventions thus still hold after the relays have been added, and any number of connections can be added one after another.
+
+\textbf{(7) Boxes of guns and collisions.} Across the line, the box of a gun is as wide as the track, so guns are separated from other lines whenever the lines are. By the checks, the box of a collision extends from $-12$ to $+17$ sites from the level of its lines in the direction perpendicular to both, and at most 27 sites from the crossing along each line. By the conventions of this section the levels of lines not involved are at least 50 sites away, so the box is at least 3 apart from other lines and other boxes. The input lines of a counter are at least 32 sites from the nearest parallel line, provided that the axis of the connecting relay is chosen suitably. Allowing 10 sites for inheritance, a relay stays at least 22 sites from a neighbouring input line, and neighbouring relays stay at least 12 sites apart, so they do not collide. With the boxes included, the smallest gaps are $32-10-2-17=32-10-7-12=32-12-17=3$ sites, which suffices. Lines of other directions are avoided by connecting far enough from the module. The gun of a relay can be moved far back along the relay, so it can be placed clear of finitely many boxes. \qed
+
+\subsection{Control circuit (Lemma~\ref{lem:control})}\label{app:control}
+
+Table~\ref{tab:circuit} lists the lines of the circuit. All of them are lines of guns, so each value is the NOR of the lines that delete it. The number $w$ means that slot $s$ of the killer deletes slot $s+wN$ of the victim, that is, it acts $w$ frames later. Here $r$ is a counter, $l$ is one of the inputs $A_0,A_1,W_0,W_1,W_2$, and $\sigma$ is $+$ or~$-$. Lines for pairs $(l,\sigma)$ whose pattern has no empty slot, and for operations $\sigma$ not used by $M$, are omitted.
+
+\begin{table}[t]\centering\small
+\caption{Lines of the control circuit. Numbers in parentheses are values of $w$, which is 0 if not shown. $T_r^{*}$ denotes $T_r$ after it has crossed the counter.}\label{tab:circuit}
+\begin{tabular}{@{}lp{0.47\textwidth}p{0.32\textwidth}@{}}\toprule
+Line & Deleted by & Meaning when occupied\\\midrule
+$S_j$ & $U_j$ & instruction $j$ is current\\
+$\mathrm{NT}_r$ & $S_j$ of the instructions $j$ testing $r$ & $r$ is not tested\\
+$T_r$ & $\mathrm{NT}_r$ & test ships\\
+$\mathrm{NQ}_r$ & $T_r^{*}$ & no test ship has passed\\
+$V_j$ & $U_j$, $\mathrm{NQ}_r$ & instruction $j$, value not zero\\
+$Z_j$ & $U_j$, $T_r^{*}$ & instruction $j$, value zero\\
+$\mathrm{NSEL}_r$ & $S_j$ of increments of $r$, $V_j$ of tests of $r$ (1) & $r$ is not operated on\\
+$\mathrm{NOP}_{+}$, $\mathrm{NOP}_{-}$ & $S_j$ of increments; $V_j$ of tests (1) & no $+1$; no $-1$\\
+$R_{l\sigma}$, $R'_{l\sigma}$ & $R'_{l\sigma}$ (1); $R_{l\sigma}$ & loop storing a pattern and its negation\\
+$D_{l\sigma}$ & $R'_{l\sigma}$, $\mathrm{NOP}_\sigma$ & pattern released in frames of $\sigma$\\
+$\mathrm{NC}_l$ & $D_{l+}$, $D_{l-}$ & negated pattern\\
+$X_{l,r}$ & $\mathrm{NSEL}_r$, $\mathrm{NC}_l$ & slots to be emptied in input $l$ of $r$\\
+input $l$ of $r$ & $X_{l,r}$ & only those slots are empty\\
+$U_i$ & $S_j$ of increments with target $i$ (1), $Z_j$ with zero target $i$ (1), $V_j$ with other target $i$ (2); also \textsc{start} for $U_0$ & instruction $i$ is not current\\\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Induction.} Let $j$ be the $t$-th instruction executed by $M$, let $c$ be the values of the counters at that time, and let $f$ be the frame in which the instruction starts. We assume the following.
+\begin{quote}
+(I)~In frame $f$, the line $U_j$ is completely empty, and every other $U_i$ is completely full. For every counter $r$, the value after all operations started up to frame $f-1$ is $c_r$. Instructions started in those frames have no further effect on $U$, $V$, $Z$ or the operations from frame $f$ on.
+\end{quote}
+\begin{itemize}
+\item Let $j$ increment $r$ and go to $a$. In frame $f$ only $S_j$ is occupied, and $r$ receives one $+1$. In frame $f+1$ only $U_a$ is empty, and the value is $c_r+1$.
+\item Let $j$ be a conditional decrement with $c_r=0$. In frame $f$ no test ship passes, $V_j$ is empty and $Z_j$ is full. In frame $f+1$ only the $U$ line of the zero target is empty, and the values are unchanged.
+\item Let $j$ be a conditional decrement with $c_r\ge1$. Now $V_j$ is full and $Z_j$ is empty. In frame $f+1$ the counter $r$ receives one $-1$. No $U$ line is empty in this frame, so no other instruction acts. In frame $f+2$ only the $U$ line of the other target is empty.
+\item If the target is \textsf{halt}, no $U$ line becomes empty and nothing starts afterwards. The halt signal is the line among $S_j$, $V_j$, $Z_j$ that is occupied at this transition.
+\end{itemize}
+In each case (I) holds in the frame in which the next instruction starts. Within one instruction, the test is in frame $f$ and the decrement in frame $f+1$. Tests and operations of different instructions also fall into different frames.
+
+\textbf{Existence of the wiring.} Within a frame, assign equally spaced times to the primary lines in the order $U$, $S$, selection lines, patterns, counters, $V$ and $Z$. The pattern loops and the connections to the $U$ lines of the next frame cross frame boundaries. If the positions of the primary lines are fixed independently of $N$, the number of connections and of forbidden levels does not depend on $N$, while the available time difference of every connection grows linearly with $N$. For large $N$, Lemma~\ref{lem:route} applies to all connections. On every line, the places where it is acted on are put before the places where it acts on others. \qed
+
+\subsection{Checked layouts (Lemma~\ref{lem:checked})}\label{app:checked}
+
+The check of a layout verifies the following.
+\begin{enumerate}
+\item[(C1)] Any two lines are at least 3 apart, except for pairs with a specified collision and pairs within one counter. The boxes of guns, collisions and counters are at least 3 apart from each other and from all lines not involved in them.
+\item[(C2)] Every collision is of a type that passed, with the correct slot offset.
+\item[(C3)] Every counter of $M$, used or not, has exactly one module. Its lines and patterns agree with the module that was checked, and $N\ge400$.
+\item[(C4)] On every line, the gun lies before the first collision, and the places where the line is acted on come before the places where it acts on others. The input lines of a counter are acted on at least 255 sites before the base point, and $T$ acts on other lines at least 255 sites beyond it.
+\item[(C5)] After elimination of the relays, the logical formulas agree with Table~\ref{tab:circuit}. Every relay is deleted by exactly one line, and relays form no loop.
+\end{enumerate}
+In addition to the disturbance box, the box of a collision includes the sites of the victim in its last intact generation and the region in which the two tracks come within 2 sites of each other. We write $B_e$ for this box of a collision~$e$.
+
+\textbf{Step 1: values.} We first leave the cells aside, and define the value of a slot of a line by whether a ship remains after the last place where the line is acted on. By (C5) the values obey the formulas of Table~\ref{tab:circuit}. For the counters, we say that an operation takes place in a frame if the empty slots of the inputs agree with its pattern, and we let test ships vanish if the ledger value is 0 and remain if it is at least~1. We fix one solution in which \textsc{start} is completely empty, and call its values \emph{quiet}. In it, $U$ is full, $S$, $T$, $V$, $Z$, $D$ and $X$ are empty, the inputs $A$ and $W$ of the counters are full, and only the pattern loops keep turning.
+
+Next we construct a solution with ships in the $N$ slots of frame 0 of \textsc{start}. Up to frame $-1$ we take the quiet values. The formulas with $w=0$ contain no loop, and the ledger value depends only on earlier frames, so the values from frame 0 on are determined uniquely, frame by frame. We call them the \emph{machine values}. In frame 0 only $U_0$ is empty, so (I) holds, and by the induction of Section~\ref{app:control} the machine values simulate~$M$. At the same time, conditions (a)--(f) of Lemma~\ref{lem:counter} hold. Condition (e) holds because a decrement occurs only in the frame after a test of the same counter that found a value of at least~1. So far the argument concerns values only and does not use the evolution of cells.
+
+\textbf{Step 2: the configuration.} We define a configuration $G(t)$ for all times, including the infinite past. According to the machine values, each ship travels on its scheduled path from its gun (from the infinite past for \textsc{start}) until the last generation in which it is intact at the first collision that destroys it. Ships that are never destroyed travel forever, and so do backward ships. Inside $B_e$ we put the evolution $\Phi_e$ of the collision in which only the two lines involved are present. The slots of the killer are occupied according to the machine values, and those of the victim according to whether the ship is still present just before $e$, which is determined by the lines acting on it before~$e$. Inside the box of a gun we put the evolution of the gun. Inside a counter we put the evolution $\Phi_r$ of the module whose inputs arrive according to the machine values. By the \emph{inside} of a counter we mean its lines $K$ and $L$, all its disturbance boxes, and each input line from 200 sites before its base point onwards (for $T$, up to 200 sites beyond the base point). By the checks, an input line comes near anything else inside the counter only from 11 sites before its base point onwards, and $T$ only up to 57 sites beyond its base point. At a distance of 200 sites there are therefore only intact ships of a single line. Everywhere else we put only the scheduled ships. At the boundary of a box all definitions yield the same intact ships, so $G$ is well defined.
+
+\textbf{Step 3: $G$ obeys the rule.} Let $Q$ be the $3\times3\times3$ block centred at $p$. We apply Lemma~\ref{lem:glue}.
+\begin{itemize}
+\item \emph{$Q$ meets $B_e$.} By (C1), $Q$ contains only cells belonging to the two lines $a$ and $b$ of $e$. There are only four ways in which $G$ can differ from $\Phi_e$: (1)~a ship of $a$ or $b$ is destroyed in another collision $e'$; (2)~there are backward ships; (3)~$\Phi_e$ also has ships before the gun; (4)~a ship ends inside a counter. Differences of kinds (2) and (3) occur only in the box of the gun or behind it. Differences of kind (4) occur, seen from $B_e$, on the side of the counter, inside it or beyond it. As $B_e$ is at least $255-27=228$ sites from the base point, it is at least 28 sites from the inside of the counter. In case (1), the destroyed ship lies in $B_{e'}$ in its last intact generation, and $B_{e'}$ is at least 3 sites from $B_e$ along the common line. If $e'$ comes before $e$, the ship vanishes at least 3 sites before $B_e$. If $e'$ comes after $e$, the ship continues in $\Phi_e$, but by the time the difference arises it is already at least 3 sites beyond $B_e$. The rear end of a ship moves back by 1 site during its period. We checked for all types that the statement holds with this taken into account. There is thus no difference inside $Q$, and we take $\Phi=\Phi_e$.
+\item \emph{$Q$ meets the box of a gun.} For the same reasons we can take the evolution of the gun.
+\item \emph{$Q$ meets the inside of a counter.} Differences from $\Phi_r$ occur only in or beyond the boxes of collisions outside the counter. These collisions are at least 255 sites from the base points and their boxes extend at most 27 sites along the line, so the differences are at least 228 sites from the base points. The inside of the counter ends at 200 sites, so they do not lie in~$Q$.
+\item \emph{$Q$ meets none of these.} Ships of two different lines cannot both meet $Q$, because by (C1) and the definition of $B_e$ the region in which two tracks come within 2 sites of each other is contained in the boxes. So $Q$ contains only intact ships of a single line. Consecutive ships of one line are at least 18 sites apart and do not influence each other. The sites of a ship in its last intact generation lie in some $B_e$, so the ships in $Q$ are still intact in the next generation.
+\end{itemize}
+Hence $G$ obeys the rule.
+
+\textbf{Step 4: agreement with the initial pattern.} The configuration built in the same way from the quiet values is called the \emph{quiet world}. Let $T_0$ be a time at least 200 generations before the first ship of \textsc{start} passes the place of its first collision. The initial pattern is the quiet world at time $T_0$ together with the $N$ ships of \textsc{start}. If the machine value of a slot differs from its quiet value, then one of the slots or operations that determined it differs as well, and that one was determined at an earlier time. Going back in this way and leaving out the relays, the frame number never increases, and within one frame the formulas contain no loop. There are no differences up to frame $-1$, so the process ends after finitely many steps, and it can end only at a slot of \textsc{start}. All collisions and operations that produce a difference therefore take place no earlier than the first collision of \textsc{start}. Hence $G(T_0)$ is the initial pattern. The rule is deterministic, so the evolution of the initial pattern is $G$ from time $T_0$ on, and it simulates~$M$. \qed
+
+\subsection{Finiteness and reading the output}\label{app:finite}
+
+From the quiet world at time $T_0$ and \textsc{start} we remove the following ships.
+\begin{itemize}
+\item On every line, the ships at least 4 sites beyond the box of its last collision. On the lines $A$, $W$ and $K$ of a counter, the ships at least 4 sites beyond the outgoing cut of the module.
+\item The backward ships at least 4 sites behind the box of their gun. For the two guns of $L$, those at least 20 sites behind both boxes.
+\end{itemize}
+The number 4 allows for the rear end of a ship moving back by 1 site during its period. The number 20 for $L$ allows in addition for disturbances that could spread between two samples, since this part was checked only every 4 generations. The removed ships fly away and stay at least 3 apart from every other cell. The argument of Step~3 applies without change to $G$ with these ships removed from the schedule, so the evolution of the rest is unaffected. Every line that remains is finite: it extends from its gun, or from the last ship of \textsc{start}, to a little beyond its last collision. The initial pattern therefore consists of finitely many cells.
+
+\textbf{Reading the output.} After the halt signal, the only operation that can still start is the one belonging to the halting instruction itself, namely the $-1$ of a conditional decrement in the next frame. Wait until this operation and all earlier ones have passed height~0. The waiting time can be computed from the layout. Let $k$ be the number of operations pending at that time, and let $15h$ be the height of the still life when the oldest of them starts to act. Consecutive operations are at least $48(N-69.5)$ generations apart, so $48(N-69.5)(k-1)\le20h+18$, and $N\ge400$ gives $k\le h+1$. The height of the still life therefore never exceeds $15(2h+1)$, and all pending operations end within $20(2h+1)+18$ generations. If $M$ halts on a test of a counter with value~0, the remaining test ships of that frame still hit the still life after the signal. This does not affect the reading: while 12 consecutive test ships arrive, the four cells of the still life were checked to be live in every generation, and the surroundings repeat every 48 generations, so the same holds for any number of test ships. After a finite time the output can therefore be read from the heights of the still lives.

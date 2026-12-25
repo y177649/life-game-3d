@@ -16,6 +16,8 @@
 | 1〜2 時間 | PAPER_DRAFT.md の全体 | どの補題が何を受けもつか |
 | 半日〜 | [PROOF_TURING.md](PROOF_TURING.md)（証明の正本） | 証明の細部 |
 
+論文の形にした新しい版は [paper/](paper/) にあります（LaTeX。日本語は `paper_ja.tex` と `appendix_ja.tex`、英語は `paper_en.tex` と `appendix_en.tex`）。付録に補題の証明を全部入れてあり、万能機械 U22 を動かした結果など、PAPER_DRAFT.md より新しい内容も入っています。PDF が要るときは作者に伝えてください。
+
 ## とくに見てほしい所
 
 これまでの査読で、すき間や誤りが多く見つかったのは次の所です。
@@ -31,7 +33,7 @@
 Python 3.12 で確かめてあります。GPU は要りません。
 
 ```powershell
-git clone --branch counter-machine https://github.com/y177649/life-game-3d.git
+git clone https://github.com/y177649/life-game-3d.git
 ```
 
 ```powershell
@@ -46,7 +48,7 @@ pip install "numpy<2" scipy numba pytest
 python -X utf8 logic36_verify.py short
 ```
 
-最後の命令は 4 分ほどで終わり、31 項目が全部「★ 合格」になるはずです。`short` を `long` に変えると、銃・衝突・カウンターを始めから計算し直し、1 + 1 をする機械を丸ごと動かします（約 2 時間）。
+最後の命令は、空いている PC なら数分で終わり（ほかの重い計算と並べたときは 16 分かかりました）、34 項目が全部「★ 合格」になるはずです。`short` を `long` に変えると、銃・衝突・カウンターを始めから計算し直し、1 + 1 をする機械を丸ごと動かします（全部で 52 項目。`long 8` のように数を足すと、その数だけ同時に動かします。8 つ同時で 2 時間以上かかります）。
 
 作者のプログラムを使わずに確かめたいときは、部品をセルと数だけで書いた `search/runs/logic_3-6-5_spec.json.gz` から始められます。書き直した例が [search/independent/](../search/independent/README.md) にあります。
 

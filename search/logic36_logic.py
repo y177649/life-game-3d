@@ -43,12 +43,12 @@ def phases(D):
     """計算する枠（コマの中の番号 φ）。どの衝突も枠を N の倍数しかずらさないので、φ の違う枠どうしは、カウンターを通してしか関わらない。
     型に出てくる φ と、出てこない φ の代表（コマの初め・終わり・±1 の前後）だけでよい"""
     assert all(m % D["N"] == 0 for *_, m in D["kill"]); N = D["N"]
-    return np.array(sorted({0, 1, OPW - 1, OPW + CLEAR, N // 2, N - 1} | {OPW + s for p in D["pat"].values() for v in p.values() for s in v}))
+    return np.array(sorted({0, 1, OPW - 1, OPW + CLEAR, N // 2, N - 1} | {OPW + s for p in D["pat"].values() for v in p.values() for s in v}), np.int64)      # int64 と書く：Windows の NumPy 1 の既定は 32 ビットで、2^31 世代を超えると桁があふれる
 
 
 def simulate(D, start, F, until=None):
     """start：はじめの数を、カウンターの番号の小さい順に並べたもの。終わりの数も同じ順。until：この時刻までに起きた衝突だけを処理して、(列の番号, 枠の一覧, 宇宙船の有無) を返す。枠の番号は、詰めた番号（コマ × K + φ の順番）で持つ。時刻は本当の枠から出す"""
-    N0, L, regs = D["N"], D["L"], sorted(D["regs"]); PH = phases(D); N = len(PH); real = lambda i: N0 * np.floor_divide(i, N) + PH[np.mod(i, N)]; pos = {int(v): i for i, v in enumerate(PH)}; nm = list(L); ix = {n: i for i, n in enumerate(nm)}; lo, hi = -3 * N, N * F; alive = np.ones((len(nm), hi - lo), bool); S = np.arange(lo, hi); f0 = {"+": 1, "-": -1}
+    N0, L, regs = D["N"], D["L"], sorted(D["regs"]); PH = phases(D); N = len(PH); real = lambda i: N0 * np.floor_divide(i, N) + PH[np.mod(i, N)]; pos = {int(v): i for i, v in enumerate(PH)}; nm = list(L); ix = {n: i for i, n in enumerate(nm)}; lo, hi = -3 * N, N * F; alive = np.ones((len(nm), hi - lo), bool); S = np.arange(lo, hi, dtype=np.int64); f0 = {"+": 1, "-": -1}
     for n in nm:                                                            # 型の輪は、前からずっと型を持っている（1 周目だけ直接入れる）
         if n[0] == "R" and n[1] != "'":
             alive[ix[n], :N] = np.isin(PH, np.array(D["pat"][n[-1]][n[1:-1]]) + OPW)

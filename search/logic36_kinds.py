@@ -9,6 +9,7 @@ from multiprocessing import Pool
 
 import numpy as np
 
+import fullspeed
 import logic36_r110 as R
 import logic36_r110_proof as PF
 from logic36_circuit import GP, OR, P, V, X, Z, orient_off
@@ -63,7 +64,7 @@ def job(a):
 
 if __name__ == "__main__":
     o = sys.argv[1]; kinds = json.load(open(os.path.join(o, "kills.json"))); done = json.load(open(OUT))["result"] if os.path.exists(OUT) else {}; t0 = time.time()
-    with Pool(int(os.environ.get("NP", 6))) as p:
+    with Pool(int(os.environ.get("NP", 6)), initializer=fullspeed.on) as p:
         for k, (i, ok, q, box) in enumerate(p.imap_unordered(job, [(i, r) for i, r in enumerate(kinds) if str(i) not in done])):
             done[str(i)] = [ok, q, box]
             if k % 20 == 0:
