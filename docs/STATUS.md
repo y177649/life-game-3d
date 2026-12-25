@@ -117,7 +117,7 @@
 ## 次にやること（候補）
 
 **12月25日の時点の順**：
-1. **番号 323 の計算の結果を入れる**：終わったら `search/results/events/apply323.py` → `search/` で `logic36_u22_rows.py` → `pytest tests/test_paper_numbers.py` → PDF を作り直す → RESEARCH_LOG 108 節、[FORUM_POST.md](FORUM_POST.md) の U22 の行 → ブランチ `u22-323` を PR にする。
+1. **番号 323 の計算の結果を入れる**：終わったら `search/results/events/apply323.py` → `search/` で `logic36_u22_rows.py` → `pytest tests/test_paper_numbers.py` → PDF を作り直す → RESEARCH_LOG 109 節、[FORUM_POST.md](FORUM_POST.md) の U22 の行 → ブランチ `u22-323` を PR にする。
 2. **専門の研究者に証明を見てもらう**（ユーザーと先生。いちばん大事な残り）。渡すもの：論文の PDF、[REVIEW_GUIDE.md](REVIEW_GUIDE.md)。
 3. **発表先を決める**（候補は [TEACHER_SUMMARY.md](TEACHER_SUMMARY.md) の 4）。UCNC 2027 の締切は 3月22日（仮）で、最大 16 ページなので、英語の論文（今は付録も入れて 21 ページ）を縮める必要がある。AI の使用の書き方、学科の英語名も決める。
 4. 先行研究で見ていない所（ConwayLife フォーラムの全体、Winning Ways 25 章の原文）を確かめる。どちらも人の手が要る。
