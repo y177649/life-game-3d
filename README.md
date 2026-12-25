@@ -119,6 +119,15 @@ The two guns have different engines. Both were checked in unbounded space with a
 
 Gun 1 can be made much smaller by deleting cells: a mirror-symmetric version with 80 cells (`search/runs/gun_3-6-5_p48_min80_sym.rle3`) and an asymmetric version with 58 cells (`search/runs/gun_3-6-5_p48_min58.rle3`), both in a 10 × 8 × 9 box, work in the same way (period 48, population growth of exactly 1152 every 240 generations over 1,500 generations). In gun 2, no cell, mirror pair or connected group can be deleted.
 
+### 4.7 Computing machines in 3D3,6/5 (proof under review)
+
+Using the 58-cell version of gun 1 (§4.6) and its spaceship, we describe a construction that turns any counter machine and input into a pattern with **finitely many** live cells that simulates it in B5/S36. If the proof is correct, the rule is Turing complete. **No human expert has verified the proof yet**; it has been checked only by computer programs and with the help of AI systems. Comments and corrections are welcome.
+
+- Machines run from their starting cells until they halt: 1 + 1, 2 + 1, 3 + 2, doubling, copying, small multiplications, and a universal machine with 22 instructions on six inputs (about 4.6 × 10⁸ starting cells). One of them is the index (323) of a small program that outputs 1; that run took about 1.67 × 10¹¹ generations.
+- Manuscript (LaTeX): [English](docs/paper/paper_en.tex), [Japanese](docs/paper/paper_ja.tex). Longer proof in Japanese: [docs/PROOF_TURING.md](docs/PROOF_TURING.md).
+- Guide for reviewers, with the commands that repeat the checks (in Japanese): [docs/REVIEW_GUIDE.md](docs/REVIEW_GUIDE.md).
+- Explanatory videos (in Japanese): [release `video-1plus1`](https://github.com/y177649/life-game-3d/releases/tag/video-1plus1).
+
 ## 5. Limitations
 
 - **Finite lattice.** All results are reported for a 40³ torus only.
