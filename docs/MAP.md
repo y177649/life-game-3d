@@ -8,7 +8,7 @@
 |---|---|
 | 今どうなっているか、次に何をするか | [docs/STATUS.md](STATUS.md) |
 | これまでに何を調べ、何がわかったか（経緯） | [docs/RESEARCH_LOG.md](RESEARCH_LOG.md)（節ごとに日付つき。44 節：周期 80 の銃と ±1、45 節：自動の計算） |
-| 3,6/5 のチューリング完全性の証明 | [docs/PROOF_TURING.md](PROOF_TURING.md)（正本）、[docs/PAPER_DRAFT.md](PAPER_DRAFT.md)（日本語の論文の下書き。図は `docs/paper_fig/`、`search/logic36_paper_figs.py` で作り直せる）、[docs/SUMMARY_EN.md](SUMMARY_EN.md)（フォーラム用の英語の下書き。未投稿）、[docs/REVIEW_GUIDE.md](REVIEW_GUIDE.md)（証明を確かめてくれる人への案内） |
+| 3,6/5 のチューリング完全性の証明 | [docs/PROOF_TURING.md](PROOF_TURING.md)（正本）、[docs/PAPER_DRAFT.md](PAPER_DRAFT.md)（日本語の論文の下書き。図は `docs/paper_fig/`、`search/logic36_paper_figs.py` で作り直せる）、[docs/SUMMARY_EN.md](SUMMARY_EN.md)（くわしい英語の要約）、[docs/FORUM_POST.md](FORUM_POST.md)（フォーラムへの投稿の下書き。日本語訳つき。未投稿）、[docs/REVIEW_GUIDE.md](REVIEW_GUIDE.md)（証明を確かめてくれる人への案内） |
 | 解説動画の説明文 | [docs/VIDEO_DESCRIPTION.md](VIDEO_DESCRIPTION.md)（題名の案、章の時刻、表記、公開の前に確かめること。GitHub のリリース `video-1plus1` に置いた） |
 | 研究の概要（論文の形の説明） | [README.ja.md](../README.ja.md)（日本語）、[README.md](../README.md)（英語） |
 | 見つけた形を 3D で動かして見る | `viewer/found/` の各ファイルを実行（1 つずつ）、または `python viewer/view_found.py`（一覧から選ぶ） |
