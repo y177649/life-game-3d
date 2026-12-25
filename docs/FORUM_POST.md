@@ -11,7 +11,7 @@
 ```text
 Hi everyone,
 
-This is a follow-up to my guns in 3D3,6/5 (B5/S36, 26 neighbours): https://conwaylife.com/forums/viewtopic.php?t=7613
+This is a follow-up to my guns in 3D3,6/5 (B5/S36, 26 neighbours): https://conwaylife.com/forums/viewtopic.php?t=7613 (Andrew, thank you for the kind reply there!)
 
 Using the period-48 gun, I put together working counter machines that start from finitely many cells. I also have a written argument that any counter machine can be built this way, which would make the rule Turing complete. [b]No human expert has checked that argument yet[/b], only AI systems and my own computer checks, so please treat it as a claim. I would be very happy if someone tried to break it.
 
@@ -48,7 +48,7 @@ x=12 y=12 z=12 rule=3D3,6/5
 
 [b]Questions[/b]
 [list=1]
-[*]Do you know of earlier work on universality from [i]finite[/i] patterns in 3D Life-like rules? The closest I found is E. J. Mansmann's gun in B6/S3578 (https://doi.org/10.5281/zenodo.25093736), whose description says that register machines were also built there.
+[*]Do you know of earlier work on universality from [i]finite[/i] patterns in 3D Life-like rules? The closest I found is Ortunus's gun in B6/S3578 (https://conwaylife.com/forums/viewtopic.php?p=243295), whose description says that register machines were also built in that rule.
 [*]Is the period-80 gun above already known?
 [*]Can you find a gap in the proof? The routing and control lemmas are where I would look first.
 [/list]
@@ -63,15 +63,24 @@ The programs, the proof and the draft of this post were written with a lot of he
 - **しくみ**：信号は周期 20・3c/4 の宇宙船の列。直角の衝突の中に、片方が無傷で残り、もう片方が消えるものがあり、これで NOR ができ、信号はそのまま先へ進む。カウンターは 4 セルの静物で、高さ ÷ 15 が値。22 隻で +1、2 隻で −1、高さ 0 を横切る宇宙船で 0 の判定（ブロックを動かす考えは Conway のもの）。命令表から配置を作る小さなコンパイラーがある。
 - **止まるまで動かしたもの**：1+1=2（専用の小さな配置、1,792,009 セル、合図は世代 240,800）。2×2=4（コンパイラーの配置、10,543,973 セル、合図は世代 8,496,000）。22 命令の万能カウンター機械（460,819,402 セル、小さな初期状態 5 つ、最長約 23 億世代。増減は全部、命令表と一致。意味のある計算ではなく、動くことの確認）。1+1 では、最後の衝突を終えた宇宙船を取り除いた。万能機械では何も取り除いていない（飛んでいる宇宙船は形と位置で覚える）。
 - 機械は大きすぎて 3D.lua では開けないので、開ける小さな銃を載せる：周期 80、48 セル、両側へ 1 隻ずつ（端がつながっているので、宇宙船はすぐ戻ってきてぶつかる）。
-- **質問**：(1) 3 次元のライフ型の規則で、**有限個**のセルからの万能性の先行研究を知っているか。いちばん近いのは Mansmann の B6/S3578 の銃で、レジスター機械も作ったと書いてある。(2) 周期 80 の銃は既知か。(3) 証明にすき間はないか。配線と制御の補題がいちばんあやしい。
+- **質問**：(1) 3 次元のライフ型の規則で、**有限個**のセルからの万能性の先行研究を知っているか。いちばん近いのは Ortunus さんの B6/S3578 の銃で、同じルールでレジスター機械も作ったと書いてある。(2) 周期 80 の銃は既知か。(3) 証明にすき間はないか。配線と制御の補題がいちばんあやしい。
 - プログラム、証明、この投稿の下書きには AI（Claude）を多く使った。
 
 ## 投稿の前に確かめること（ユーザー）
 
-1. t=7613 に返事が来ていないか。来ていたら、先に答えるか、本文に反映する（Claude はフォーラムを読めない）。
-2. フォーラムの規則に、AI で書いた文についての決まりがないか（Web 検索では見つからなかった。「ない」と確かめたわけではない）。
+1. ~~t=7613 への返事~~：確認済み（12月25日 21時41分、Muse の報告）。モデレーターの Andrew さんから 12月15日に好意的な返事が 1 件。既出の指摘も反論もない。まだお礼を返していないので、本文の 1 行目に入れ、t=7613 にも下の返信を書く。
+2. フォーラムの規則に、AI で書いた文についての決まりがないか（Web 検索では見つからなかった。「ない」と確かめたわけではない）。Ortunus さんの銃の投稿は、AI を使ったことをはじめに書いている。
 3. 上の銃を Golly の 3D.lua に貼って、開けて動くか。
-4. 自分の言葉に直す。質問が来たとき、自分で答えられる内容だけを残す。
+4. 投稿の画面で「Disable smilies」にチェックを入れる（「8)」が顔文字に変わるため。前に I6_I6 さんが教えてくれた）。
+5. 自分の言葉に直す。質問が来たとき、自分で答えられる内容だけを残す。
+
+## t=7613 への返信（計算機のトピックを立てたあとに）
+
+```text
+Thank you, Andrew! The guns turned out to be useful: I used the first one to build counter machines in the same rule. I have started a new topic about it here: (新しいトピックの URL)
+```
+
+訳：Andrew さん、ありがとうございます。銃は役に立ちました。1 つ目の銃を使って、同じルールでカウンター機械を作りました。新しいトピックを立てました。
 
 ## 書かないこと
 
