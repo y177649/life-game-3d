@@ -1,0 +1,79 @@
+{
+ "golly": "3.3 (Ubuntu 24.04), 3D.lua",
+ "window": 100,
+ "gens_per_window": 24,
+ "inner": 52,
+ "machines": [
+  {
+   "machine": "1+1",
+   "layout": "runs/logic_3-6-5_addmachine_layout.json.gz",
+   "start": [
+    1,
+    1
+   ],
+   "start_cells": 1792753,
+   "counter": 1,
+   "value": [
+    1,
+    2
+   ],
+   "gens": [
+    99664,
+    103024
+   ],
+   "windows": 140,
+   "matched": 140,
+   "cells": 3446
+  },
+  {
+   "machine": "2x2",
+   "layout": "runs/logic_3-6-5_mul_layout.json.gz",
+   "start": [
+    2,
+    2,
+    0,
+    0
+   ],
+   "start_cells": 10543973,
+   "counter": 1,
+   "value": [
+    1,
+    2
+   ],
+   "gens": [
+    8007232,
+    8010592
+   ],
+   "windows": 140,
+   "matched": 140,
+   "cells": 4268
+  },
+  {
+   "machine": "U22",
+   "layout": "runs/logic_3-6-5_u22_layout.json.gz",
+   "start": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "start_cells": 460819402,
+   "counter": 7,
+   "value": [
+    0,
+    1
+   ],
+   "gens": [
+    10015376,
+    10018736
+   ],
+   "windows": 140,
+   "matched": 140,
+   "cells": 3798
+  }
+ ]
+}
